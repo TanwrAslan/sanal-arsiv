@@ -1,0 +1,17 @@
+{
+  "name": "sanal-arsiv",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sanal Arşiv - Kişi kayıt ve fotoğraf arşiv sistemi",
+  "type": "commonjs",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "setup": "node scripts/setup-vendor.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^2.2.0"
+  }
+}

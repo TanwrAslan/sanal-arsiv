@@ -1,0 +1,149 @@
+﻿===============================================================
+  SANAL ARŞİV — BAŞKA BİR BİLGİSAYARA KURULUM
+===============================================================
+
+  Bu dosyadaki komutları sırayla kopyalayıp CMD'ye
+  (Komut İstemi) yapıştırmanız yeterlidir.
+
+  Toplam süre: yaklaşık 5 dakika.
+
+
+###############################################################
+#  ADIM 1 — NODE.JS KURULUMU  (tek gereken program)
+###############################################################
+
+  Uygulamanın çalışması için gereken TEK yazılım Node.js'tir.
+  Sürüm 22 veya üzeri olmalıdır (yerleşik SQLite desteği için).
+
+  ÖNCE KONTROL EDİN — CMD açıp şunu yapıştırın:
+
+node --version
+
+  ▸ "v22.x.x" veya daha büyük bir sayı çıktıysa
+    Node.js zaten kurulu, ADIM 2'ye geçin.
+
+  ▸ Hata veriyorsa veya sürüm v22'den küçükse
+    aşağıdaki yöntemlerden BİRİNİ uygulayın.
+
+
+  --- YÖNTEM A: Tek komutla kurulum (önerilen) ---------------
+
+  CMD'yi YÖNETİCİ OLARAK açın (Başlat > cmd yazın >
+  sağ tık > "Yönetici olarak çalıştır") ve yapıştırın:
+
+winget install OpenJS.NodeJS.LTS
+
+  Kurulum bitince CMD'yi KAPATIP YENİDEN AÇIN, sonra:
+
+node --version
+
+
+  --- YÖNTEM B: İnternetten indirerek --------------------------
+
+  1. Şu adrese gidin:  https://nodejs.org
+  2. "LTS" yazan yeşil düğmeye tıklayın (Windows Installer)
+  3. İnen .msi dosyasını çalıştırın
+  4. Kurulumda hiçbir ayarı değiştirmeden "Next" deyip bitirin
+  5. Bilgisayarı yeniden başlatın (veya CMD'yi kapatıp açın)
+
+
+###############################################################
+#  ADIM 2 — PROJE KLASÖRÜNE GİTME
+###############################################################
+
+  Proje klasörünü bilgisayara kopyaladıktan sonra, CMD'de
+  o klasöre gitmeniz gerekir.
+
+  EN KOLAY YOL:
+  Proje klasörünü Dosya Gezgini'nde açın, üstteki adres
+  çubuğuna "cmd" yazıp Enter'a basın. CMD doğru klasörde açılır.
+
+  ELLE YAZMAK İSTERSENİZ (kendi yolunuzu yazın):
+
+cd /d "C:\Users\KULLANICI\Desktop\Ruhi bey"
+
+  Doğru yerde olduğunuzu şununla kontrol edin —
+  listede "package.json" görünmelidir:
+
+dir
+
+
+###############################################################
+#  ADIM 3 — GEREKLİ MODÜLLERİ İNDİRME
+###############################################################
+
+  Aşağıdaki komut, gereken tüm paketleri internetten indirir.
+  (İnternet bağlantısı gerekir, yaklaşık 1-2 dakika sürer.)
+
+npm install
+
+  Bu komut şunları kurar:
+
+    express   → web sunucusu
+    multer    → fotoğraf yükleme işlemleri
+
+  NOT: Excel (SheetJS) ve PDF (pdfmake) kütüphaneleri zaten
+  proje içinde "public/vendor" klasöründe hazır gelir;
+  ayrıca indirmeye gerek yoktur. Uygulama çalışırken
+  internet bağlantısı GEREKMEZ.
+
+  Veritabanı için de ayrıca bir program kurmanıza gerek yoktur;
+  Node.js 22'nin içinde gelen SQLite kullanılır.
+
+
+###############################################################
+#  ADIM 4 — ÇALIŞTIRMA
+###############################################################
+
+npm start
+
+  Ekranda şu satırı gördüğünüzde hazırdır:
+
+      Sanal Arşiv çalışıyor:  http://localhost:3000
+
+  Tarayıcıdan bu adrese girin.
+  Giriş bilgileri "1-GIRIS-BILGILERI.txt" dosyasındadır.
+
+  Daha ayrıntılı kullanım için "3-CALISTIRMA.txt" dosyasına
+  bakın.
+
+
+###############################################################
+#  HEPSİ BİR ARADA (deneyimli kullanıcılar için)
+###############################################################
+
+  Node.js kuruluysa, proje klasöründe açtığınız CMD'ye
+  tek seferde yapıştırabilirsiniz:
+
+npm install && npm start
+
+
+###############################################################
+#  SORUN GİDERME
+###############################################################
+
+  "node komutu tanınmıyor"
+      → Node.js kurulmamış veya CMD yeniden açılmamış.
+        ADIM 1'i yapın, sonra CMD'yi kapatıp yeniden açın.
+
+  "npm install" hata veriyor
+      → İnternet bağlantısını kontrol edin.
+        Kurum ağındaysanız vekil sunucu (proxy) engelliyor
+        olabilir; telefon hotspot'u ile deneyin.
+
+  "Port 3000 kullanımda" / EADDRINUSE
+      → 3000 numaralı portu başka bir program kullanıyor.
+        Farklı bir port ile başlatın:
+
+set PORT=8080 && npm start
+
+        Sonra tarayıcıdan http://localhost:8080 adresine girin.
+
+  "SQLite is an experimental feature" uyarısı
+      → Bu bir hata değildir, normaldir. Göz ardı edin.
+
+  Sayfa açılmıyor
+      → CMD penceresinin açık olduğundan emin olun.
+        CMD'yi kapatırsanız sunucu durur.
+
+===============================================================

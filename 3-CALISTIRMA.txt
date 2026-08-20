@@ -1,0 +1,203 @@
+﻿===============================================================
+  SANAL ARŞİV — ÇALIŞTIRMA VE DOSYA REHBERİ
+===============================================================
+
+  Kurulum için önce "2-KURULUM.txt" dosyasını uygulayın.
+
+
+###############################################################
+#  UYGULAMAYI BAŞLATMA
+###############################################################
+
+  --- EN KOLAY YOL ---
+
+      "baslat.bat" dosyasına ÇİFT TIKLAYIN.
+
+      Bu dosya sırasıyla şunları yapar:
+        1. Node.js kurulu mu diye bakar
+        2. Modüller eksikse otomatik indirir (npm install)
+        3. Sunucuyu başlatır
+        4. Tarayıcıyı açar
+
+  --- KOMUT SATIRINDAN ---
+
+      Proje klasöründe CMD açıp:
+
+          npm start
+
+      Sonra tarayıcıdan:  http://localhost:3000
+
+  --- DURDURMA ---
+
+      Açık olan siyah CMD penceresini kapatın
+      veya o pencerede Ctrl + C tuşlarına basın.
+
+      ÖNEMLİ: CMD penceresi kapanırsa uygulama durur.
+      Kullanım boyunca açık kalmalıdır.
+
+
+###############################################################
+#  TELEFONDAN / TABLETTEN KULLANMA  (iOS ve Android)
+###############################################################
+
+  Uygulama telefonlarda da tam uyumlu çalışır.
+
+  1. Sunucunun çalıştığı bilgisayarda CMD açıp yazın:
+
+ipconfig
+
+  2. "IPv4 Adresi" satırındaki numarayı not edin
+     (örnek: 192.168.1.25)
+
+  3. Telefon ve bilgisayar AYNI Wi-Fi ağında olsun
+
+  4. Telefonun tarayıcısından şu adrese girin:
+
+         http://192.168.1.25:3000
+         (kendi numaranızı yazın)
+
+  5. İsterseniz tarayıcı menüsünden "Ana Ekrana Ekle"
+     diyerek uygulama gibi tam ekran kullanabilirsiniz.
+
+  Telefonda tablo otomatik olarak KART görünümüne döner,
+  filtreler "🔍 Filtreler" düğmesiyle açılır, fotoğraf
+  eklerken kamera veya galeri seçeneği sunulur.
+
+  NOT: Bağlanamıyorsanız Windows Güvenlik Duvarı engelliyor
+  olabilir. İlk çalıştırmada çıkan "Erişime izin ver"
+  penceresinde "Özel ağlar" işaretli olmalıdır.
+
+
+###############################################################
+#  KLASÖRDE NE NEREDE?
+###############################################################
+
+  ÖNCE OKUNACAK DOSYALAR
+  ----------------------
+  1-GIRIS-BILGILERI.txt   Kullanıcı adı, parola, roller
+  2-KURULUM.txt           Kurulum komutları (bu makine dışında)
+  3-CALISTIRMA.txt        Bu dosya
+  README.md               Tüm özelliklerin ayrıntılı anlatımı
+
+  ÇALIŞTIRMA
+  ----------
+  baslat.bat              Çift tıkla çalıştırma dosyası
+  package.json            Proje tanımı ve modül listesi
+  ornek-sablon.csv        Toplu kayıt yüklemek için örnek dosya
+
+  VERİLERİNİZ  ⚠ YEDEK ALIRKEN BU KLASÖRÜ KOPYALAYIN
+  -----------
+  data/
+    arsiv.db              Tüm kişi kayıtları (SQLite veritabanı)
+    uploads/              Yüklenen fotoğraflar (her kişi için
+                          ID'sine göre ayrı klasör)
+
+  PROGRAM DOSYALARI (elle değiştirmeyin)
+  ---------------------------------------
+  server/
+    index.js              Sunucu ve API (adresler, yetkiler)
+    db.js                 Veritabanı işlemleri (tüm SQL burada)
+    auth.js               Giriş, oturum ve rol kontrolü
+    validate.js           Girdi doğrulama (TC no, zorunlu alanlar)
+
+  public/                 Tarayıcıda çalışan arayüz
+    index.html            Ana ekran
+    summary.html          Kayıt özeti penceresi
+    css/style.css         Görünüm ve mobil uyum
+    js/                   Arayüz kodları
+      archive.js            Arşiv tablosu, filtreler, detay
+      addperson.js          Kişi ekleme ekranı
+      photos.js             Fotoğraf ekleme ve yönetimi
+      exporters.js          Dışa aktarma (CSV/Excel/PDF/JSON)
+      importer.js           İçe aktarma
+      admin.js              Yönetim paneli
+      app.js                Genel akış ve oturum
+      api.js, util.js       Yardımcı kodlar
+    vendor/               Excel ve PDF kütüphaneleri (hazır gelir)
+
+  BAKIM
+  -----
+  scripts/verileri-sifirla.js   Arşivi tamamen temizler
+                                (kullanımı aşağıda)
+
+  node_modules/           npm install ile inen paketler.
+                          Projeyi başkasına gönderirken bu
+                          klasörü SİLEBİLİRSİNİZ; karşı taraf
+                          "npm install" ile yeniden oluşturur.
+
+
+###############################################################
+#  KISA KULLANIM ÖZETİ
+###############################################################
+
+  BÖLÜM 1 — ARŞİV
+    • Kayıtlar tabloda listelenir, sütun başlıklarına
+      tıklayarak sıralayabilirsiniz
+    • Satıra tıklayınca satır genişler; kişinin tüm bilgileri
+      ve fotoğrafları görünür
+    • Yeşil/kırmızı "Aktiflik" ve "İmzalı Evrak" rozetlerine
+      tıklayarak durumu anında değiştirebilirsiniz
+    • "Dışa Aktar" ile hangi kayıtların ve hangi sütunların
+      aktarılacağını seçebilirsiniz
+    • "İçe Aktar" ile CSV/Excel dosyasından toplu kayıt ekleyin
+
+  BÖLÜM 2 — KİŞİ EKLE
+    • ID, TC, İsim-Soyisim, Departman, Açıklama girilir
+    • Aktiflik ve imzalı evrak durumu işaretlenir
+    • Bir veya birden fazla fotoğraf eklenir
+    • "Kaydet" sonrası özet penceresi teklif edilir
+
+  BÖLÜM 3 — YÖNETİM (sadece yönetici görür)
+    • Kullanıcı ekleme, rol değiştirme, parola sıfırlama
+
+  KISAYOLLAR
+    Ctrl + K   Arama kutusuna git
+    Ctrl + N   Yeni kişi ekle
+
+
+###############################################################
+#  YEDEKLEME
+###############################################################
+
+  Yedek almak için "data" klasörünün tamamını kopyalayın.
+  İçinde hem kayıtlar hem fotoğraflar bulunur.
+
+  Geri yüklemek için: sunucu kapalıyken "data" klasörünü
+  eskisiyle değiştirin.
+
+  Sadece kayıt listesi için arşiv ekranından JSON biçiminde
+  dışa aktarma da yapabilirsiniz (fotoğrafları içermez).
+
+
+###############################################################
+#  ARŞİVİ TAMAMEN TEMİZLEME
+###############################################################
+
+  Tüm kayıtları, fotoğrafları ve admin dışındaki kullanıcıları
+  silmek için — ÖNCE SUNUCUYU KAPATIN, sonra:
+
+node scripts/verileri-sifirla.js
+
+  Onay için "evet" yazmanız istenir.
+  İşlem sonunda parola yeniden "arsiv2026" olur.
+
+
+###############################################################
+#  TEKNİK NOTLAR (mentor için)
+###############################################################
+
+  Sunucu     : Node.js 22 + Express
+  Veritabanı : SQLite (Node.js 22'nin yerleşik node:sqlite
+               modülü — ayrıca kurulum veya derleme gerekmez)
+  Arayüz     : Kütüphane bağımlılığı olmayan saf JavaScript
+  Dışa aktarım: SheetJS (Excel), pdfmake (PDF, Türkçe karakter
+               destekli gömülü Roboto fontu ile)
+  Güvenlik   : scrypt ile parola saklama, HttpOnly oturum
+               çerezi, rol tabanlı yetkilendirme (sunucu
+               tarafında zorunlu kılınır)
+
+  Veritabanını PostgreSQL veya MySQL'e taşımak isterseniz
+  yalnızca "server/db.js" dosyasını değiştirmek yeterlidir;
+  tüm SQL orada toplanmıştır.
+
+===============================================================

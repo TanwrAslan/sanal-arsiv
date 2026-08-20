@@ -1,0 +1,77 @@
+﻿===============================================================
+  SANAL ARŞİV — GİRİŞ BİLGİLERİ
+===============================================================
+
+  Uygulama adresi : http://localhost:3000
+
+  KULLANICI ADI   : admin
+  PAROLA          : arsiv2026
+
+
+---------------------------------------------------------------
+  İLK GİRİŞTEN SONRA YAPILMASI ÖNERİLEN
+---------------------------------------------------------------
+
+  1. Sağ üst köşedeki anahtar simgesine ( 🔑 ) tıklayın
+  2. "Parola Değiştir" penceresinden yeni bir parola belirleyin
+
+
+---------------------------------------------------------------
+  YENİ KULLANICI EKLEME
+---------------------------------------------------------------
+
+  Yönetici olarak giriş yaptığınızda üst menüde
+  "👥 Yönetim" sekmesi görünür. Buradan yeni kullanıcı
+  ekleyebilir, rollerini değiştirebilir, parola
+  sıfırlayabilir, hesap pasifleştirebilirsiniz.
+
+  ROLLER
+  ------
+
+  🛡️  Yönetici (admin)
+      • Her şeyi yapabilir
+      • Kullanıcı ekler / siler / rol değiştirir
+      • Bir kaydı EN SON KİMİN güncellediğini görebilir
+
+  ✏️  Editör (editor)
+      • Kayıt ve fotoğraf ekler, düzenler, siler
+      • İçe / dışa aktarma yapar
+      • Kullanıcı yönetemez
+      • "Son güncelleyen" bilgisini göremez
+
+  👁️  Görüntüleyici (viewer)
+      • Sadece görüntüler ve dışa aktarır
+      • Hiçbir değişiklik yapamaz
+
+  NOT: Güncelleme TARİHİ herkese gösterilir.
+       Kimin güncellediği YALNIZCA yöneticiye gösterilir —
+       bu bilgi sunucu yanıtından da çıkarılır, yani
+       yönetici olmayan bir hesap hiçbir şekilde göremez.
+
+
+---------------------------------------------------------------
+  GÜVENLİK KURALLARI
+---------------------------------------------------------------
+
+  • Sistemde her zaman en az bir etkin yönetici kalmalıdır
+  • Kendi hesabınızı silemez veya pasifleştiremezsiniz
+  • Rol değişikliği veya parola sıfırlaması, ilgili
+    kullanıcının açık oturumlarını kapatır
+  • Oturumlar 8 saat sonra kendiliğinden sona erer
+
+
+---------------------------------------------------------------
+  PAROLAYI UNUTURSANIZ
+---------------------------------------------------------------
+
+  Sunucuyu kapatın ve proje klasöründe şu komutu çalıştırın:
+
+      node scripts/verileri-sifirla.js
+
+  ⚠  DİKKAT: Bu komut TÜM kayıtları ve fotoğrafları da siler,
+     parolayı yeniden "arsiv2026" yapar. Sadece boş bir arşivde
+     veya yedek aldıktan sonra kullanın.
+
+     Yedek almak için "data" klasörünü kopyalamanız yeterlidir.
+
+===============================================================

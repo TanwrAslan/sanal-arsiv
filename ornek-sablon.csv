@@ -1,0 +1,3 @@
+﻿ID;TC Kimlik No;İsim-Soyisim;Departman;Aktiflik;İmzalı Evrak;Açıklama
+2026-100;10000000146;Örnek Kişi;Muhasebe;Aktif;Var;Bu satırı silip kendi kayıtlarınızı yazın
+2026-101;20000000144;İkinci Örnek;Bilgi İşlem;Pasif;Yok;"Noktalı virgül; içeren açıklama tırnak içine alınır"

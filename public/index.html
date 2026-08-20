@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sanal Arşiv">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230f172a'/><text y='.9em' font-size='80' x='10'>🗂️</text></svg>">
+<title>Sanal Arşiv</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗂️</text></svg>">
+</head>
+<body>
+
+<!-- ------------------------------------------------------- Giriş ekranı -->
+<div id="loginScreen" class="login-screen">
+  <form id="loginForm" class="login-card">
+    <div class="login-logo">🗂️</div>
+    <h1>Sanal Arşiv</h1>
+    <p class="login-sub">Kullanıcı adınız ve parolanızla giriş yapın</p>
+    <input type="text" id="loginUsername" placeholder="Kullanıcı adı" autocomplete="username" required>
+    <input type="password" id="loginPassword" placeholder="Parola" autocomplete="current-password" required>
+    <button type="submit" class="btn btn-primary btn-block">Giriş Yap</button>
+    <div id="loginError" class="login-error"></div>
+  </form>
+</div>
+
+<!-- ----------------------------------------------------------- Uygulama -->
+<div id="app" class="app hidden">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🗂️</span>
+      <div>
+        <div class="brand-title">SANAL ARŞİV</div>
+        <div class="brand-sub">Kişi Kayıt ve Belge Sistemi</div>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="archive">📋 Arşiv</button>
+      <button class="tab" data-tab="add" data-requires="edit">➕ Kişi Ekle</button>
+      <button class="tab" data-tab="admin" data-requires="admin">👥 Yönetim</button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="stat-chips" id="statChips"></div>
+      <div class="current-user" id="currentUser"></div>
+      <button class="btn btn-ghost" id="btnPassword" title="Parola değiştir">🔑</button>
+      <button class="btn btn-ghost" id="btnLogout" title="Çıkış">⏻</button>
+    </div>
+  </header>
+
+  <!-- ============================================ BÖLÜM 1 : ARŞİV ==== -->
+  <main id="panel-archive" class="panel">
+
+    <button class="btn btn-outline filter-toggle" id="btnToggleFilters" aria-expanded="false">
+      🔍 Filtreler
+    </button>
+
+    <section class="toolbar">
+      <div class="filters">
+        <div class="field field-search">
+          <span class="field-icon">🔍</span>
+          <input type="search" id="fltQuery" placeholder="ID, TC, isim, departman veya açıklamada ara…">
+        </div>
+
+        <div class="field">
+          <label>Departman</label>
+          <select id="fltDepartment"><option value="">Tümü</option></select>
+        </div>
+
+        <div class="field">
+          <label>Aktiflik</label>
+          <select id="fltActive">
+            <option value="">Tümü</option>
+            <option value="yes">Aktif</option>
+            <option value="no">Pasif</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>İmzalı Evrak</label>
+          <select id="fltSigned">
+            <option value="">Tümü</option>
+            <option value="yes">Var</option>
+            <option value="no">Yok</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Başlangıç</label>
+          <input type="date" id="fltDateFrom">
+        </div>
+
+        <div class="field">
+          <label>Bitiş</label>
+          <input type="date" id="fltDateTo">
+        </div>
+
+        <div class="field">
+          <label>Fotoğraf</label>
+          <select id="fltHasPhoto">
+            <option value="">Tümü</option>
+            <option value="yes">Fotoğraflı</option>
+            <option value="no">Fotoğrafsız</option>
+          </select>
+        </div>
+
+        <button class="btn btn-ghost" id="btnClearFilters">Temizle</button>
+      </div>
+
+      <div class="toolbar-actions">
+        <div class="dropdown" data-requires="edit">
+          <button class="btn btn-outline" id="btnImport">⬆️ İçe Aktar</button>
+        </div>
+        <button class="btn btn-primary" id="btnExport">⬇️ Dışa Aktar</button>
+      </div>
+    </section>
+
+    <div class="result-bar">
+      <span id="resultCount">—</span>
+      <span class="result-hint">Detayları görmek için bir satıra tıklayın</span>
+    </div>
+
+    <section class="table-wrap">
+      <table class="grid" id="personTable">
+        <thead>
+          <tr>
+            <th class="col-caret"></th>
+            <th class="sortable" data-sort="id">ID</th>
+            <th class="sortable" data-sort="tc">TC Kimlik No</th>
+            <th class="sortable" data-sort="full_name">İsim-Soyisim</th>
+            <th class="sortable" data-sort="department">Departman</th>
+            <th class="sortable" data-sort="active">Aktiflik</th>
+            <th class="sortable" data-sort="signed_doc">İmzalı Evrak</th>
+            <th>Açıklama</th>
+            <th class="sortable col-num" data-sort="photo_count">Foto</th>
+            <th class="sortable" data-sort="created_at">Kayıt Tarihi</th>
+            <th class="sortable" data-sort="updated_at">Son Güncelleme</th>
+            <th class="sortable" data-sort="updated_by" data-admin-only hidden>Güncelleyen 🔒</th>
+            <th class="col-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="personTableBody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">📭</div>
+        <p>Kayıt bulunamadı</p>
+        <span>Filtreleri değiştirin veya yeni kişi ekleyin.</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================= BÖLÜM 2 : KİŞİ EKLE ==== -->
+  <main id="panel-add" class="panel hidden">
+    <div class="add-layout">
+
+      <!-- Adım 1: bilgiler -->
+      <section class="card">
+        <div class="card-head">
+          <span class="step-badge">1</span>
+          <div>
+            <h2>Kişi Bilgileri</h2>
+            <p>Zorunlu alanlar <b>*</b> ile işaretlenmiştir.</p>
+          </div>
+        </div>
+
+        <form id="personForm" class="form-grid" autocomplete="off">
+          <div class="form-row">
+            <label for="fId">ID <b>*</b></label>
+            <div class="input-with-btn">
+              <input type="text" id="fId" placeholder="Örn: 2026-001" required>
+              <button type="button" class="btn btn-ghost" id="btnGenId" title="Otomatik ID üret">🎲</button>
+            </div>
+            <small class="hint" id="idHint"></small>
+          </div>
+
+          <div class="form-row">
+            <label for="fTc">TC Kimlik No <b>*</b></label>
+            <input type="text" id="fTc" inputmode="numeric" maxlength="11" placeholder="11 haneli" required>
+            <small class="hint" id="tcHint"></small>
+          </div>
+
+          <div class="form-row">
+            <label for="fName">İsim-Soyisim <b>*</b></label>
+            <input type="text" id="fName" placeholder="Ad Soyad" required>
+          </div>
+
+          <div class="form-row">
+            <label for="fDept">Departman</label>
+            <input type="text" id="fDept" list="departmentList" placeholder="Örn: Muhasebe">
+            <datalist id="departmentList"></datalist>
+          </div>
+
+          <div class="form-row form-row-full">
+            <label>Durum</label>
+            <div class="switch-row">
+              <label class="switch">
+                <input type="checkbox" id="fActive" checked>
+                <span class="switch-track"></span>
+                <span class="switch-label">Aktif</span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" id="fSigned">
+                <span class="switch-track"></span>
+                <span class="switch-label">İmzalı evrak var</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row form-row-full">
+            <label for="fDesc">Açıklama</label>
+            <textarea id="fDesc" rows="4" placeholder="Kişiyle ilgili notlar, belge açıklamaları…"></textarea>
+          </div>
+        </form>
+      </section>
+
+      <!-- Adım 2: fotograflar -->
+      <section class="card">
+        <div class="card-head">
+          <span class="step-badge">2</span>
+          <div>
+            <h2>Fotoğraflar</h2>
+            <p>Bu kişiye ait bir veya birden fazla fotoğraf ekleyin.</p>
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="photoInput" accept="image/*" multiple hidden>
+          <div class="dropzone-icon">📷</div>
+          <p><b>Dosyaları sürükleyip bırakın</b> veya seçmek için tıklayın</p>
+          <span id="dropzoneHint">JPG, PNG, WEBP, GIF, HEIC, TIFF</span>
+        </div>
+
+        <div class="thumb-grid" id="photoPreviews"></div>
+        <div class="rejected-box hidden" id="rejectedBox"></div>
+      </section>
+
+      <!-- Kaydet -->
+      <section class="save-bar" id="saveBar">
+        <div class="save-info" id="saveInfo">Kaydetmeye hazır olduğunuzda formu tamamlayın.</div>
+        <div class="save-actions">
+          <button class="btn btn-ghost" id="btnResetForm">Formu Temizle</button>
+          <button class="btn btn-primary btn-lg" id="btnSave">💾 Kaydet</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ========================================= BÖLÜM 3 : YÖNETİM ==== -->
+  <main id="panel-admin" class="panel hidden">
+    <div class="admin-layout">
+
+      <section class="card">
+        <div class="card-head">
+          <span class="step-badge">👥</span>
+          <div>
+            <h2>Kullanıcılar</h2>
+            <p>Yeni yönetici, editör veya görüntüleyici tanımlayın.</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddUser" style="margin-left:auto">➕ Yeni Kullanıcı</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="grid" id="userTable">
+            <thead>
+              <tr>
+                <th>Kullanıcı Adı</th>
+                <th>Ad Soyad</th>
+                <th>Rol</th>
+                <th>Durum</th>
+                <th>Son Giriş</th>
+                <th>Oluşturulma</th>
+                <th class="col-actions-wide">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="userTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="step-badge">🔐</span>
+          <div>
+            <h2>Yetki Düzeyleri</h2>
+            <p>Her rolün sistemde neler yapabildiği.</p>
+          </div>
+        </div>
+        <div class="role-cards">
+          <div class="role-card">
+            <h3>🛡️ Yönetici</h3>
+            <ul>
+              <li>Tüm kayıt ve fotoğraf işlemleri</li>
+              <li>Kullanıcı ekleme, rol değiştirme, parola sıfırlama</li>
+              <li><b>“Son güncelleyen” bilgisini görebilir</b></li>
+            </ul>
+          </div>
+          <div class="role-card">
+            <h3>✏️ Editör</h3>
+            <ul>
+              <li>Kayıt ekler, düzenler, siler</li>
+              <li>Fotoğraf yükler, değiştirir, sıralar</li>
+              <li>İçe/dışa aktarma yapar</li>
+              <li class="muted">Kullanıcı yönetemez, güncelleyen bilgisini göremez</li>
+            </ul>
+          </div>
+          <div class="role-card">
+            <h3>👁️ Görüntüleyici</h3>
+            <ul>
+              <li>Kayıtları ve fotoğrafları görüntüler</li>
+              <li>Dışa aktarma yapar</li>
+              <li class="muted">Hiçbir değişiklik yapamaz</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- --------------------------------------------------------- Yardımcılar -->
+<div id="modalRoot"></div>
+<div id="toastRoot" class="toast-root"></div>
+
+<div id="lightbox" class="lightbox hidden">
+  <button class="lb-close" title="Kapat">✕</button>
+  <button class="lb-nav lb-prev" title="Önceki">‹</button>
+  <img id="lightboxImg" alt="">
+  <button class="lb-nav lb-next" title="Sonraki">›</button>
+  <div class="lb-caption" id="lightboxCaption"></div>
+</div>
+
+<input type="file" id="importInput" accept=".csv,.xlsx,.xls,.json" hidden>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/pdfmake.min.js"></script>
+<script src="vendor/vfs_fonts.js"></script>
+<script src="js/util.js"></script>
+<script src="js/api.js"></script>
+<script src="js/exporters.js"></script>
+<script src="js/importer.js"></script>
+<script src="js/summary.js"></script>
+<script src="js/photos.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/archive.js"></script>
+<script src="js/addperson.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Bağımlılıklar
+node_modules/
+
+# Arşiv verileri: veritabanı, yüklenen fotoğraflar, parola hash'leri
+data/
+
+# Günlük ve geçici dosyalar
+*.log
+npm-debug.log*
+.tmp/
+*.tmp
+
+# İşletim sistemi
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Düzenleyici
+.vscode/
+.idea/
+*.swp
+*~

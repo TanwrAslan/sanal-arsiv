@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Kayıt Özeti · Sanal Arşiv</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<style>
+  body { background: #eef2f7; }
+  .sum-toolbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 18px; background: #0f172a; color: #e2e8f0;
+  }
+  .sum-toolbar .title { font-weight: 700; letter-spacing: 1px; font-size: 13px; }
+  .sum-toolbar .spacer { margin-left: auto; }
+  .sum-toolbar .btn { background: rgba(255,255,255,.1); color: #e2e8f0; }
+  .sum-toolbar .btn:hover { background: rgba(255,255,255,.2); }
+  .sum-toolbar .btn-primary { background: var(--primary); color: #fff; }
+
+  .sheet {
+    max-width: 860px; margin: 24px auto 60px; padding: 44px 48px;
+    background: #fff; border-radius: 12px; box-shadow: var(--shadow-lg);
+  }
+  .sheet-head { display: flex; align-items: flex-start; gap: 16px; padding-bottom: 18px; border-bottom: 3px solid var(--primary); }
+  .sheet-head .logo { font-size: 38px; }
+  .sheet-head h1 { margin: 0; font-size: 25px; }
+  .sheet-head .sub { color: var(--text-3); font-size: 13px; margin-top: 4px; }
+  .sheet-head .meta { margin-left: auto; text-align: right; font-size: 11.5px; color: var(--text-3); line-height: 1.7; }
+  .sheet-head .meta b { color: var(--primary); font-family: Consolas, monospace; font-size: 14px; }
+
+  .sum-section { margin-top: 30px; }
+  .sum-section h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--primary); margin: 0 0 14px; padding-bottom: 7px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sum-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 26px; }
+  .sum-field { border-left: 3px solid var(--border); padding-left: 12px; }
+  .sum-field.full { grid-column: 1 / -1; }
+  .sum-field label { display: block; font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 3px; }
+  .sum-field .value { font-size: 15px; white-space: pre-wrap; line-height: 1.6; word-break: break-word; }
+  .sum-field .value.mono { font-family: Consolas, monospace; letter-spacing: .6px; }
+
+  .sum-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+  .sum-photo { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+  .sum-photo img { display: block; width: 100%; height: 150px; object-fit: cover; cursor: zoom-in; }
+  .sum-photo .cap { padding: 7px 9px; font-size: 11px; color: var(--text-3); }
+  .sum-photo .cap b { display: block; color: var(--text-2); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .sheet-foot { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--border);
+                display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); }
+  .loading, .error-box { max-width: 860px; margin: 60px auto; text-align: center; color: var(--text-3); }
+  .error-box { color: var(--danger); }
+
+  @media (max-width: 780px) {
+    .sum-toolbar {
+      padding: 10px 12px; gap: 6px; flex-wrap: wrap;
+      padding-top: calc(10px + env(safe-area-inset-top));
+    }
+    .sum-toolbar .title { width: 100%; font-size: 12px; }
+    .sum-toolbar .spacer { display: none; }
+    .sum-toolbar .btn { flex: 1 0 auto; min-height: 42px; justify-content: center; font-size: 13px; }
+    .sheet { margin: 12px; padding: 22px 18px; }
+    .sheet-head { flex-wrap: wrap; }
+    .sheet-head h1 { font-size: 20px; }
+    .sheet-head .meta { margin-left: 0; width: 100%; text-align: left; margin-top: 8px; }
+    .sum-fields { grid-template-columns: 1fr; gap: 12px; }
+    .sum-photos { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .sum-photo img { height: 120px; }
+    .lb-nav { width: 44px; height: 44px; font-size: 26px; }
+    .lb-prev { left: 8px; } .lb-next { right: 8px; }
+  }
+
+  @media print {
+    .sum-toolbar { display: none; }
+    body { background: #fff; }
+    .sheet { margin: 0; box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
+    .sum-photo img { height: 130px; }
+    .sum-section { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sum-toolbar">
+  <span class="title">🗂️ SANAL ARŞİV · KAYIT ÖZETİ</span>
+  <div class="spacer"></div>
+  <button class="btn" id="btnCsv">📄 CSV</button>
+  <button class="btn" id="btnXlsx">📊 XLSX</button>
+  <button class="btn" id="btnPdf">📕 PDF</button>
+  <button class="btn btn-primary" id="btnPrint">🖨️ Yazdır</button>
+  <button class="btn" id="btnClose">✕ Kapat</button>
+</div>
+
+<div id="content"><div class="loading">Kayıt yükleniyor…</div></div>
+
+<div id="lightbox" class="lightbox hidden">
+  <button class="lb-close" title="Kapat">✕</button>
+  <button class="lb-nav lb-prev" title="Önceki">‹</button>
+  <img id="lightboxImg" alt="">
+  <button class="lb-nav lb-next" title="Sonraki">›</button>
+  <div class="lb-caption" id="lightboxCaption"></div>
+</div>
+
+<div id="toastRoot" class="toast-root"></div>
+<div id="modalRoot"></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/pdfmake.min.js"></script>
+<script src="vendor/vfs_fonts.js"></script>
+<script src="js/util.js"></script>
+<script src="js/api.js"></script>
+<script src="js/exporters.js"></script>
+<script>
+(async () => {
+  const { $, escapeHtml, formatDate, formatBytes } = U;
+  const id = new URLSearchParams(location.search).get('id');
+  let person = null, photoIndex = 0;
+
+  if (!id) {
+    $('#content').innerHTML = '<div class="error-box">Kayıt kimliği (ID) belirtilmedi.</div>';
+    return;
+  }
+
+  try {
+    // Rol bilgisi "son güncelleyen" alanının gösterilip gösterilmeyeceğini belirler
+    Session.set(await API.me());
+    person = await API.getPerson(id);
+  } catch (err) {
+    $('#content').innerHTML = `<div class="error-box">${escapeHtml(err.message)}</div>`;
+    return;
+  }
+
+  document.title = `${person.full_name} · Kayıt Özeti`;
+  const photos = person.photos || [];
+
+  $('#content').innerHTML = `
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="logo">🗂️</div>
+        <div>
+          <h1>${escapeHtml(person.full_name)}</h1>
+          <div class="sub">${escapeHtml(person.department || 'Departman belirtilmemiş')}</div>
+        </div>
+        <div class="meta">
+          KAYIT ID<br><b>${escapeHtml(person.id)}</b><br>
+          ${escapeHtml(formatDate(person.created_at))}
+        </div>
+      </div>
+
+      <div class="sum-section">
+        <h2>Kişi Bilgileri</h2>
+        <div class="sum-fields">
+          <div class="sum-field"><label>ID</label><div class="value mono">${escapeHtml(person.id)}</div></div>
+          <div class="sum-field"><label>TC Kimlik No</label><div class="value mono">${escapeHtml(person.tc)}</div></div>
+          <div class="sum-field"><label>İsim-Soyisim</label><div class="value">${escapeHtml(person.full_name)}</div></div>
+          <div class="sum-field"><label>Departman</label><div class="value">${escapeHtml(person.department) || '—'}</div></div>
+          <div class="sum-field">
+            <label>Aktiflik</label>
+            <div class="value"><span class="status-pill ${person.active ? 'on' : 'off'}">${person.active ? '● Aktif' : '● Pasif'}</span></div>
+          </div>
+          <div class="sum-field">
+            <label>İmzalı Evrak</label>
+            <div class="value"><span class="status-pill ${person.signed_doc ? 'on' : 'off'}">${person.signed_doc ? '● Var' : '● Yok'}</span></div>
+          </div>
+          <div class="sum-field full"><label>Açıklama</label><div class="value">${escapeHtml(person.description) || '—'}</div></div>
+          <div class="sum-field"><label>Kayıt Tarihi</label><div class="value">${escapeHtml(formatDate(person.created_at))}</div></div>
+          <div class="sum-field"><label>Son Güncelleme</label><div class="value">${escapeHtml(formatDate(person.updated_at))}</div></div>
+          ${
+            Session.isAdmin
+              ? `<div class="sum-field"><label>Son Güncelleyen 🔒</label><div class="value">${escapeHtml(person.updated_by || '—')}</div></div>
+                 <div class="sum-field"><label>Kaydı Oluşturan 🔒</label><div class="value">${escapeHtml(person.created_by || '—')}</div></div>`
+              : ''
+          }
+        </div>
+      </div>
+
+      <div class="sum-section">
+        <h2>Fotoğraflar (${photos.length})</h2>
+        ${photos.length ? `
+          <div class="sum-photos">
+            ${photos.map((ph, i) => `
+              <figure class="sum-photo" style="margin:0">
+                <img src="${API.photoUrl(person.id, ph.filename)}" alt="${escapeHtml(ph.original_name)}" data-i="${i}">
+                <div class="cap">
+                  <b title="${escapeHtml(ph.original_name)}">${escapeHtml(ph.original_name)}</b>
+                  ${escapeHtml(formatBytes(ph.size))} · ${escapeHtml(formatDate(ph.uploaded_at))}
+                </div>
+              </figure>`).join('')}
+          </div>` : '<p style="color:var(--text-3);font-style:italic">Bu kayda ait fotoğraf yüklenmemiş.</p>'}
+      </div>
+
+      <div class="sheet-foot">
+        <span>Sanal Arşiv · Kayıt Özeti</span>
+        <span>Oluşturulma: ${escapeHtml(formatDate(new Date().toISOString()))}</span>
+      </div>
+    </div>`;
+
+  /* fotograf buyutec */
+  const lb = $('#lightbox');
+  const show = () => {
+    const ph = photos[photoIndex];
+    $('#lightboxImg').src = API.photoUrl(person.id, ph.filename);
+    $('#lightboxCaption').textContent = `${ph.original_name} · ${photoIndex + 1} / ${photos.length}`;
+  };
+  const move = (s) => { photoIndex = (photoIndex + s + photos.length) % photos.length; show(); };
+
+  $('#content').addEventListener('click', (e) => {
+    const img = e.target.closest('[data-i]');
+    if (!img) return;
+    photoIndex = Number(img.dataset.i);
+    show();
+    lb.classList.remove('hidden');
+  });
+  lb.addEventListener('click', (e) => {
+    if (e.target.classList.contains('lb-close') || e.target.id === 'lightbox') lb.classList.add('hidden');
+    if (e.target.classList.contains('lb-prev')) move(-1);
+    if (e.target.classList.contains('lb-next')) move(1);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (lb.classList.contains('hidden')) return;
+    if (e.key === 'Escape') lb.classList.add('hidden');
+    if (e.key === 'ArrowLeft') move(-1);
+    if (e.key === 'ArrowRight') move(1);
+  });
+
+  /* araç çubuğu */
+  $('#btnPrint').onclick = () => window.print();
+  $('#btnClose').onclick = () => window.close();
+  $('#btnCsv').onclick  = () => Exporters.exportPerson(person, 'csv');
+  $('#btnXlsx').onclick = () => Exporters.exportPerson(person, 'xlsx');
+  $('#btnPdf').onclick  = () => Exporters.exportPerson(person, 'pdf');
+})();
+</script>
+</body>
+</html>
