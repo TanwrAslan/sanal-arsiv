@@ -1,5 +1,5 @@
 ﻿===============================================================
-  SANAL ARŞİV — BAŞKA BİR BİLGİSAYARA KURULUM
+  AU VPN KULLANICILARI — BAŞKA BİR BİLGİSAYARA KURULUM
 ===============================================================
 
   Bu dosyadaki komutları sırayla kopyalayıp CMD'ye
@@ -13,7 +13,7 @@
 ###############################################################
 
   Uygulamanın çalışması için gereken TEK yazılım Node.js'tir.
-  Sürüm 22 veya üzeri olmalıdır (yerleşik SQLite desteği için).
+  Sürüm 22.13 veya üzeri olmalıdır (yerleşik SQLite desteği için).
 
   ÖNCE KONTROL EDİN — CMD açıp şunu yapıştırın:
 
@@ -22,7 +22,7 @@ node --version
   ▸ "v22.x.x" veya daha büyük bir sayı çıktıysa
     Node.js zaten kurulu, ADIM 2'ye geçin.
 
-  ▸ Hata veriyorsa veya sürüm v22'den küçükse
+  ▸ Hata veriyorsa veya sürüm v22.13'ten küçükse
     aşağıdaki yöntemlerden BİRİNİ uygulayın.
 
 
@@ -88,7 +88,7 @@ npm install
   internet bağlantısı GEREKMEZ.
 
   Veritabanı için de ayrıca bir program kurmanıza gerek yoktur;
-  Node.js 22'nin içinde gelen SQLite kullanılır.
+  Node.js'in içinde gelen SQLite kullanılır.
 
 
 ###############################################################
@@ -99,7 +99,7 @@ npm start
 
   Ekranda şu satırı gördüğünüzde hazırdır:
 
-      Sanal Arşiv çalışıyor:  http://localhost:3000
+      AU VPN Kullanıcıları çalışıyor:  http://localhost:3000
 
   Tarayıcıdan bu adrese girin.
   Giriş bilgileri "1-GIRIS-BILGILERI.txt" dosyasındadır.

@@ -1,4 +1,12 @@
-/* =================================================== Sanal Arşiv · tema */
+/* ============================================ AU VPN Kullanıcıları · tema
+ *
+ * Renkler tek yerden, CSS değişkenleriyle yönetilir.
+ *   :root                    → açık tema (varsayılan)
+ *   :root[data-theme="dark"] → koyu tema
+ *
+ * Tema seçimi (açık / koyu / sistem) js/theme.js tarafından
+ * <html data-theme="..."> özniteliğine yazılır.
+ */
 :root {
   --bg:          #f4f6fa;
   --surface:     #ffffff;
@@ -18,12 +26,50 @@
   --success-50:  #ecfdf5;
   --warning:     #d97706;
   --warning-50:  #fffbeb;
+  --topbar:      #0f172a;
+  --topbar-text: #e2e8f0;
+  --overlay:     rgba(15,23,42,.55);
+  --hover:       rgba(15,23,42,.06);
   --radius:      10px;
   --radius-sm:   7px;
   --shadow:      0 1px 3px rgba(15,23,42,.08), 0 1px 2px rgba(15,23,42,.04);
   --shadow-lg:   0 10px 30px rgba(15,23,42,.14);
   --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
 }
+
+/* ------------------------------------------------------------ koyu tema */
+:root[data-theme="dark"] {
+  --bg:          #0b1220;
+  --surface:     #131c2e;
+  --surface-2:   #1a2438;
+  --border:      #27334a;
+  --border-2:    #3a4763;
+  --text:        #e6edf7;
+  --text-2:      #a9b6cc;
+  --text-3:      #74829a;
+  --primary:     #5b8dfa;
+  --primary-600: #7aa3ff;
+  --primary-50:  #17223a;
+  --accent:      #38bdf8;
+  --danger:      #f87171;
+  --danger-50:   #2a1618;
+  --success:     #34d399;
+  --success-50:  #10241f;
+  --warning:     #fbbf24;
+  --warning-50:  #2a2213;
+  --topbar:      #080e1a;
+  --topbar-text: #dbe4f2;
+  --overlay:     rgba(0,0,0,.68);
+  --hover:       rgba(255,255,255,.07);
+  --shadow:      0 1px 3px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.35);
+  --shadow-lg:   0 10px 30px rgba(0,0,0,.6);
+  color-scheme: dark;
+}
+
+/* Koyu temada fotoğraflar ve önizlemeler biraz yumuşasın */
+:root[data-theme="dark"] img { filter: brightness(.94); }
+:root[data-theme="dark"] .lightbox img { filter: none; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -47,6 +93,12 @@ button, a, input, select, textarea, [role="button"] {
 }
 .hidden { display: none !important; }
 button, input, select, textarea { font-family: inherit; font-size: inherit; }
+/* Hiçbir form alanı tarayıcı varsayılan rengine düşmesin (koyu temada gri kutular). */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  background: var(--surface); color: var(--text);
+}
+input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 
 /* ------------------------------------------------------------ butonlar */
 .btn {
@@ -88,6 +140,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
   width: 100%; padding: 12px 14px; margin-bottom: 14px;
   border: 1px solid var(--border-2); border-radius: var(--radius-sm);
   outline: none; text-align: center; letter-spacing: 2px;
+  background: var(--surface-2); color: var(--text);
 }
 .login-card input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-50); }
 .login-error { min-height: 20px; margin-top: 12px; color: var(--danger); font-size: 13px; }
@@ -97,9 +150,19 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .topbar {
   display: flex; align-items: center; gap: 28px;
   padding: 0 20px; height: 62px; flex: 0 0 auto;
-  background: #0f172a; color: #e2e8f0;
+  background: var(--topbar); color: var(--topbar-text);
 }
-.brand { display: flex; align-items: center; gap: 11px; }
+/* Marka bir düğmedir: tıklanınca ana sayfaya (arşiv listesine) döner. */
+.brand {
+  display: flex; align-items: center; gap: 11px;
+  padding: 6px 10px; margin-left: -10px; border: none; border-radius: 8px;
+  background: transparent; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; transition: background .15s;
+}
+.brand:hover  { background: rgba(255,255,255,.08); }
+.brand:active { transform: translateY(1px); }
+.brand:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+.brand-text { display: flex; flex-direction: column; gap: 1px; }
 .brand-icon { font-size: 26px; }
 .brand-title { font-size: 15px; font-weight: 700; letter-spacing: 1.4px; }
 .brand-sub { font-size: 11px; color: #64748b; }
@@ -351,10 +414,13 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
   padding: 16px 24px 20px; border-top: 1px solid var(--border);
 }
 .modal-body label { display: block; font-size: 12px; font-weight: 700; color: var(--text-2); margin: 12px 0 5px; }
-.modal-body input {
+.modal-body input, .modal-body select, .modal-body textarea {
   width: 100%; padding: 10px 12px; border: 1px solid var(--border-2);
   border-radius: var(--radius-sm); outline: none;
+  background: var(--surface); color: var(--text);
 }
+.modal-body input.invalid { border-color: var(--danger); }
+.modal-body input.valid   { border-color: var(--success); }
 .modal-body input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-50); }
 .modal-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 10px; }
 
@@ -535,6 +601,11 @@ tr.row-main.is-passive .cell-id { opacity: .62; }
 .switch input:checked + .switch-track::after { transform: translateX(19px); }
 .switch input:focus-visible + .switch-track { box-shadow: 0 0 0 3px var(--primary-50); }
 .switch-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+/* Pencere içindeki `.modal-body label { display:block }` kuralı anahtarların
+   satır içi düzenini bozuyordu; anahtarlar her yerde aynı görünsün. */
+.modal-body .switch { display: inline-flex; align-items: center; gap: 9px; }
+.modal-body .switch input { width: 0; padding: 0; border: none; }
+.modal-body .switch-label { font-size: 13px; font-weight: 600; margin: 0; }
 
 /* --------------------------------------------- dışa aktarma penceresi */
 .export-scope {
@@ -819,4 +890,110 @@ tr.row-main.is-passive .cell-id { opacity: .62; }
 
 @media (max-width: 780px) {
   .exp-filter-grid { grid-template-columns: 1fr; }
+}
+
+/* ==================================================================== */
+/* Tema seçici (Açık · Koyu · Sistem)                                    */
+/* ==================================================================== */
+
+.theme-switch {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: 999px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12);
+}
+.theme-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 11px; border: none; border-radius: 999px;
+  background: transparent; color: #94a3b8;
+  font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.theme-btn:hover { color: #e2e8f0; background: rgba(255,255,255,.08); }
+.theme-btn.active { background: var(--primary); color: #fff; }
+.theme-btn:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 1px; }
+
+/* Giriş ekranındaki seçici sayfanın en üstünde durur */
+.login-theme {
+  position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 18px; z-index: 2;
+}
+
+/* ==================================================================== */
+/* TC Kimlik No · KVKK maskesi                                           */
+/* ==================================================================== */
+
+.tc-box { display: inline-flex; align-items: center; gap: 5px; }
+.tc-digits {
+  font-family: Consolas, "Courier New", monospace; letter-spacing: .6px;
+  font-variant-numeric: tabular-nums;
+}
+.tc-box.tc-open .tc-digits { color: var(--primary); font-weight: 600; }
+.tc-eye {
+  border: none; background: transparent; cursor: pointer; padding: 2px 4px;
+  border-radius: 5px; font-size: 12px; line-height: 1; opacity: .45;
+  transition: opacity .15s, background .15s;
+}
+.tc-eye:hover { opacity: 1; background: var(--hover); }
+.tc-box.tc-open .tc-eye { opacity: .95; }
+/* İçe aktarılmış, doğrulamadan geçmeyen numaralar */
+.tc-warn { color: var(--warning); font-size: 12px; cursor: help; }
+.tc-suspect .tc-digits { color: var(--warning); }
+
+/* Sütun başlığındaki KVKK rozeti */
+.kvkk-tag {
+  display: inline-block; margin-left: 5px; padding: 1px 5px; border-radius: 4px;
+  background: var(--primary-50); color: var(--primary); border: 1px solid var(--border);
+  font-size: 9px; font-weight: 700; letter-spacing: .5px; cursor: help;
+}
+
+/* ==================================================================== */
+/* İçe aktarma uyarıları                                                 */
+/* ==================================================================== */
+
+.chip2.warn { background: var(--warning-50); border-color: var(--warning); color: var(--warning); }
+.preview-table tr.warn td { background: var(--warning-50); }
+.import-note {
+  margin: 0 0 14px; padding: 10px 13px; border-radius: var(--radius-sm);
+  background: var(--warning-50); border: 1px solid var(--warning);
+  color: var(--warning); font-size: 12.5px; line-height: 1.6;
+}
+
+/* ==================================================================== */
+/* Koyu temada açık renk kalan yerlerin düzeltmesi                       */
+/* Bu bloktaki kurallar yalnızca koyu temada geçerlidir.                 */
+/* ==================================================================== */
+
+:root[data-theme="dark"] .row-detail > td { background: var(--surface-2); }
+:root[data-theme="dark"] .badge-photo,
+:root[data-theme="dark"] .chip2.ok,
+:root[data-theme="dark"] .badge-self { border-color: var(--success); }
+:root[data-theme="dark"] .chip2.bad,
+:root[data-theme="dark"] .rejected-box { border-color: var(--danger); }
+:root[data-theme="dark"] .badge.role-admin  { border-color: var(--warning); }
+:root[data-theme="dark"] .badge.role-editor { border-color: var(--primary); }
+:root[data-theme="dark"] .badge-user,
+:root[data-theme="dark"] .dfield-audit { background: #1d1b33; border-color: #3b3170; }
+:root[data-theme="dark"] .badge-user { color: #c4b5fd; }
+:root[data-theme="dark"] .dfield-audit label,
+:root[data-theme="dark"] .pm-by { color: #c4b5fd !important; }
+:root[data-theme="dark"] .status-pill.on  { background: #10241f; border-color: #1f6b52; color: #4ade80; }
+:root[data-theme="dark"] .status-pill.off { background: #2a1618; border-color: #7f2b2f; color: #fca5a5; }
+:root[data-theme="dark"] .status-pill.clickable:hover { box-shadow: 0 0 0 3px rgba(255,255,255,.08); }
+:root[data-theme="dark"] .switch-track { background: var(--border-2); }
+:root[data-theme="dark"] .exp-count { background: #10241f; border-color: #1f6b52; color: #4ade80; }
+:root[data-theme="dark"] .exp-count.empty { background: var(--danger-50); border-color: var(--danger); color: var(--danger); }
+:root[data-theme="dark"] .btn-ghost:hover { background: var(--hover); }
+:root[data-theme="dark"] .btn-primary,
+:root[data-theme="dark"] .tab.active,
+:root[data-theme="dark"] .theme-btn.active { color: #06111f; }
+:root[data-theme="dark"] .step-badge { color: #06111f; }
+:root[data-theme="dark"] .search-hl,
+:root[data-theme="dark"] mark { background: #4a3c07; color: #fde68a; }
+:root[data-theme="dark"] .login-screen {
+  background: linear-gradient(135deg, #050a14 0%, #0f2135 55%, #0b3d4a 100%);
+}
+
+/* Dar ekranlarda tema seçicide yalnızca simge kalsın */
+@media (max-width: 1100px) {
+  .theme-btn-text { display: none; }
+  .theme-btn { padding: 6px 9px; }
 }

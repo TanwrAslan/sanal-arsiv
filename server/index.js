@@ -3,6 +3,29 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+
+/* ------------------------------------------------------------------ */
+/* Calisma ortami kontrolu                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Veritabani icin Node'un yerlesik `node:sqlite` modulu kullanilir; bu modul
+ * Node 22.13'ten once yoktur. Eski surumde anlasilmaz bir modul hatasi yerine
+ * acik bir mesaj verilir.
+ */
+const MIN_NODE = '22.13.0';
+(function requireNodeVersion() {
+  const [needMajor, needMinor] = MIN_NODE.split('.').map(Number);
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if (major > needMajor || (major === needMajor && minor >= needMinor)) return;
+
+  console.error(
+    `\n  [X] Node.js ${MIN_NODE} veya daha yenisi gerekli. Kurulu sürüm: ${process.version}\n` +
+      `      https://nodejs.org adresinden güncel LTS sürümünü kurun.\n`
+  );
+  process.exit(1);
+})();
+
 const express = require('express');
 const multer = require('multer');
 
@@ -10,7 +33,11 @@ const db = require('./db');
 const auth = require('./auth');
 const { validatePerson, normalizePerson } = require('./validate');
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+/** Ters vekil (nginx/Apache) arkasinda HTTPS icin: TRUST_PROXY=1 SECURE_COOKIE=1 */
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const SECURE_COOKIE = process.env.SECURE_COOKIE === '1';
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 /** Kaydedilen fotograf icin ust sinir (asan dosya atlanir, istek iptal olmaz). */
@@ -20,8 +47,18 @@ const HARD_LIMIT_MB = MAX_PHOTO_MB * 4;
 const MAX_FILES_PER_REQUEST = 100;
 
 const app = express();
+if (TRUST_PROXY) app.set('trust proxy', 1);
+app.disable('x-powered-by');
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+/** Arayuz ve API yanitlarinda temel guvenlik basliklari. */
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
 
 /* ------------------------------------------------------------------ */
 /* Fotograf yukleme                                                    */
@@ -169,15 +206,16 @@ app.post('/api/login', (req, res) => {
   res.cookie(auth.COOKIE_NAME, result.sid, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: SECURE_COOKIE,
+    path: '/',
     maxAge: auth.SESSION_TTL,
   });
   res.json({ ok: true, user: { ...result.user, limits: LIMITS } });
 });
 
 app.post('/api/logout', (req, res) => {
-  const match = (req.headers.cookie || '').match(new RegExp(`${auth.COOKIE_NAME}=([^;]+)`));
-  if (match) auth.destroySession(decodeURIComponent(match[1]));
-  res.clearCookie(auth.COOKIE_NAME);
+  auth.destroySession(auth.sessionId(req));
+  res.clearCookie(auth.COOKIE_NAME, { path: '/', sameSite: 'lax', secure: SECURE_COOKIE });
   res.json({ ok: true });
 });
 
@@ -441,11 +479,13 @@ app.post('/api/import', auth.requireEditor, (req, res) => {
   if (!Array.isArray(rows) || !rows.length)
     return res.status(400).json({ error: 'İçe aktarılacak satır bulunamadı.' });
 
+  // Ice aktarimda TC algoritma dogrulamasi engelleyici degildir: eski kayitlar
+  // tasinabilsin diye satir kabul edilir, arayuzde sari uyari ile isaretlenir.
   const valid = [];
   const invalid = [];
   rows.forEach((raw, i) => {
     const data = normalizePerson(raw);
-    const errors = validatePerson(data);
+    const errors = validatePerson(data, { strictTc: false });
     if (errors.length) invalid.push({ row: i + 1, id: data.id, message: errors.join(' ') });
     else valid.push(data);
   });
@@ -461,6 +501,17 @@ app.post('/api/import', auth.requireEditor, (req, res) => {
 
 app.use(express.static(PUBLIC_DIR, { index: 'index.html' }));
 
+/** Bilinmeyen API yollari HTML degil, JSON hata dondursun. */
+app.use('/api', (req, res) => res.status(404).json({ error: 'Bilinmeyen API adresi.' }));
+
+/** Diger GET yollari tek sayfalik arayuze doner (dogrudan URL ile acilis). */
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.path.startsWith('/media')) return next();
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'), (err) => {
+    if (err) next(err);
+  });
+});
+
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE')
@@ -474,11 +525,46 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ error: `Yükleme hatası: ${err.message}` });
   }
   console.error(err);
-  res.status(400).json({ error: err.message || 'Beklenmeyen bir hata oluştu.' });
+  const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 400;
+  if (res.headersSent) return next(err);
+  res.status(status).json({ error: err.message || 'Beklenmeyen bir hata oluştu.' });
 });
 
-app.listen(PORT, () => {
-  auth.ensureSeedUser();
-  console.log(`\n  Sanal Arşiv çalışıyor:  http://localhost:${PORT}`);
+/* ------------------------------------------------------------------ */
+/* Baslatma                                                            */
+/* ------------------------------------------------------------------ */
+
+// Yonetici hesabi ve oturum temizligi dinlemeye baslamadan once hazirlanir;
+// boylece port alinamasa bile veritabani tutarli kalir.
+auth.ensureSeedUser();
+auth.startSessionSweeper();
+
+const server = app.listen(PORT, HOST, () => {
+  console.log(`\n  AU VPN Kullanıcıları çalışıyor:  http://localhost:${PORT}`);
   console.log(`  Fotoğraf sınırı: ${MAX_PHOTO_MB} MB/dosya, ${MAX_FILES_PER_REQUEST} dosya/istek\n`);
 });
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE')
+    console.error(
+      `\n  [X] ${PORT} portu kullanımda. Başka bir sunucu çalışıyor olabilir.\n` +
+        `      Farklı bir port için:  PORT=3001 npm start\n`
+    );
+  else if (err.code === 'EACCES')
+    console.error(`\n  [X] ${PORT} portunu açma yetkisi yok. 1024 üzeri bir port deneyin.\n`);
+  else console.error('\n  [X] Sunucu başlatılamadı:', err.message, '\n');
+  process.exit(1);
+});
+
+/** Tek bir beklenmeyen hata sunucuyu düşürmesin; olay günlüğe yazılır. */
+process.on('uncaughtException', (err) => console.error('[Yakalanmayan hata]', err));
+process.on('unhandledRejection', (err) => console.error('[İşlenmeyen promise]', err));
+
+/** Servis olarak çalışırken düzgün kapanış. */
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    console.log(`\n  ${signal} alındı, sunucu kapatılıyor…`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  });
+}

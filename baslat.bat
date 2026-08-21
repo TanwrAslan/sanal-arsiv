@@ -1,11 +1,11 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title Sanal Arsiv Sunucusu
+title AU VPN Kullanicilari Sunucusu
 
 echo.
 echo   ============================================
-echo    SANAL ARSIV baslatiliyor...
+echo    AU VPN KULLANICILARI baslatiliyor...
 echo   ============================================
 echo.
 

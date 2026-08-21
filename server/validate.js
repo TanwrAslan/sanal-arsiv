@@ -44,9 +44,11 @@ function normalizePerson(raw = {}) {
 }
 
 /**
- * T.C. Kimlik No algoritma kontrolu.
- * Bicim disi numaralar (ör. yabanci uyruklu kayitlari) icin bu kontrol
- * engelleyici degildir; yalnizca kullaniciya uyari gostermek icin kullanilir.
+ * T.C. Kimlik No algoritma kontrolu (NVI dogrulama basamaklari).
+ *
+ * Elle girisde (POST/PUT) engelleyicidir: gecersiz numara kaydedilemez.
+ * Toplu ice aktarimda engelleyici degildir; eski verilerin tasinabilmesi icin
+ * satir yalnizca "uyarili" olarak isaretlenir.
  */
 function isValidTCKN(tc) {
   if (!/^[1-9][0-9]{10}$/.test(tc)) return false;
@@ -59,10 +61,16 @@ function isValidTCKN(tc) {
 }
 
 /**
- * Zorunlu alan kontrolu. TC icin yalnizca "11 hane" sarti engelleyicidir.
+ * Zorunlu alan kontrolu.
+ *
+ * @param {object} data normalizePerson ciktisi
+ * @param {{strictTc?: boolean}} [options] strictTc: TC algoritma dogrulamasi da
+ *        engelleyici olsun mu? Elle giris/guncellemede true, toplu ice
+ *        aktarimda false kullanilir.
  * @returns {string[]} hata mesajlari
  */
-function validatePerson(data) {
+function validatePerson(data, options = {}) {
+  const { strictTc = true } = options;
   const errors = [];
 
   if (!data.id) errors.push('ID zorunludur.');
@@ -70,6 +78,8 @@ function validatePerson(data) {
 
   if (!data.tc) errors.push('TC Kimlik No zorunludur.');
   else if (!/^[0-9]{11}$/.test(data.tc)) errors.push('TC Kimlik No 11 haneli olmalıdır.');
+  else if (strictTc && !isValidTCKN(data.tc))
+    errors.push('Geçerli bir T.C. Kimlik No giriniz (numara doğrulamadan geçmedi).');
 
   if (!data.full_name) errors.push('İsim-Soyisim zorunludur.');
   else if (data.full_name.length > 120)

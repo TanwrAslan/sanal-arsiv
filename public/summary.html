@@ -4,15 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<title>Kayıt Özeti · Sanal Arşiv</title>
+<title>Kayıt Özeti · AU VPN Kullanıcıları</title>
+<script>
+/* Tema, stil dosyasindan once uygulanir (bkz. js/theme.js). */
+(function () {
+  try {
+    var pref = localStorage.getItem('auvpn-theme');
+    if (['light', 'dark', 'system'].indexOf(pref) === -1) pref = 'system';
+    var dark = pref === 'dark' ||
+      (pref === 'system' && window.matchMedia &&
+       window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.themePref = pref;
+  } catch (e) {
+    document.documentElement.dataset.theme = 'light';
+  }
+})();
+</script>
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
 <style>
-  body { background: #eef2f7; }
+  body { background: var(--bg); }
   .sum-toolbar {
     position: sticky; top: 0; z-index: 10;
     display: flex; align-items: center; gap: 8px;
-    padding: 12px 18px; background: #0f172a; color: #e2e8f0;
+    padding: 12px 18px; background: var(--topbar); color: var(--topbar-text);
   }
   .sum-toolbar .title { font-weight: 700; letter-spacing: 1px; font-size: 13px; }
   .sum-toolbar .spacer { margin-left: auto; }
@@ -22,7 +38,7 @@
 
   .sheet {
     max-width: 860px; margin: 24px auto 60px; padding: 44px 48px;
-    background: #fff; border-radius: 12px; box-shadow: var(--shadow-lg);
+    background: var(--surface); border-radius: 12px; box-shadow: var(--shadow-lg);
   }
   .sheet-head { display: flex; align-items: flex-start; gap: 16px; padding-bottom: 18px; border-bottom: 3px solid var(--primary); }
   .sheet-head .logo { font-size: 38px; }
@@ -74,9 +90,16 @@
     .lb-prev { left: 8px; } .lb-next { right: 8px; }
   }
 
+  /* Yazdırma her zaman beyaz kâğıt üzerinde siyah metin olur (tema ne olursa olsun) */
   @media print {
     .sum-toolbar { display: none; }
-    body { background: #fff; }
+    :root, :root[data-theme="dark"] {
+      --bg: #fff; --surface: #fff; --surface-2: #fff;
+      --text: #000; --text-2: #333; --text-3: #666;
+      --border: #ccc; --border-2: #999; --primary: #1e40af;
+    }
+    body { background: #fff; color: #000; }
+    img { filter: none !important; }
     .sheet { margin: 0; box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
     .sum-photo img { height: 130px; }
     .sum-section { break-inside: avoid; }
@@ -86,8 +109,9 @@
 <body>
 
 <div class="sum-toolbar">
-  <span class="title">🗂️ SANAL ARŞİV · KAYIT ÖZETİ</span>
+  <span class="title">🗂️ AU VPN KULLANICILARI · KAYIT ÖZETİ</span>
   <div class="spacer"></div>
+  <span class="theme-switch-slot" data-theme-switch></span>
   <button class="btn" id="btnCsv">📄 CSV</button>
   <button class="btn" id="btnXlsx">📊 XLSX</button>
   <button class="btn" id="btnPdf">📕 PDF</button>
@@ -111,6 +135,7 @@
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/pdfmake.min.js"></script>
 <script src="vendor/vfs_fonts.js"></script>
+<script src="js/theme.js"></script>
 <script src="js/util.js"></script>
 <script src="js/api.js"></script>
 <script src="js/exporters.js"></script>
@@ -194,7 +219,7 @@
       </div>
 
       <div class="sheet-foot">
-        <span>Sanal Arşiv · Kayıt Özeti</span>
+        <span>AU VPN Kullanıcıları · Kayıt Özeti</span>
         <span>Oluşturulma: ${escapeHtml(formatDate(new Date().toISOString()))}</span>
       </div>
     </div>`;

@@ -54,9 +54,19 @@ db.exec(`
     last_login_at TEXT
   );
 
-  CREATE INDEX IF NOT EXISTS idx_photos_person ON photos(person_id);
-  CREATE INDEX IF NOT EXISTS idx_persons_dept  ON persons(department);
-  CREATE INDEX IF NOT EXISTS idx_persons_name  ON persons(full_name);
+  CREATE TABLE IF NOT EXISTS sessions (
+    sid        TEXT PRIMARY KEY,
+    username   TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_photos_person   ON photos(person_id);
+  CREATE INDEX IF NOT EXISTS idx_persons_dept    ON persons(department);
+  CREATE INDEX IF NOT EXISTS idx_persons_name    ON persons(full_name);
+  CREATE INDEX IF NOT EXISTS idx_sessions_user   ON sessions(username);
+  CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 `);
 
 /* ---------------------------------------------------------- migrasyon --- */
@@ -98,6 +108,42 @@ function trLower(s) {
     .replace(/İ/g, 'i')
     .replace(/I/g, 'ı')
     .toLocaleLowerCase('tr-TR');
+}
+
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * TC Kimlik No araması. Numarayı tam ve bitişik yazma zorunluluğu yoktur:
+ *
+ *   "146"           parçadan arar
+ *   "100 000 01 46" boşluk, nokta, tire ve eğik çizgi yok sayılır
+ *   "123******01"   ekranda görünen maskeli biçim de eşleşir
+ *                   (her yıldız bir rakamın yerini tutar)
+ *
+ * Yalnızca rakam ve ayıraçlardan oluşan sorgular TC araması sayılır; isim gibi
+ * metinler zaten normal "içerir" aramasıyla bulunur.
+ */
+function tcMatches(tc, query) {
+  const value = String(tc == null ? '' : tc);
+  if (!value) return false;
+
+  const q = String(query == null ? '' : query).trim();
+  if (!q || !/^[\d\s.\-/*]+$/.test(q)) return false;
+
+  // Yalnizca yildizdan olusan bir sorgu ("***") her kayda uyacagi icin
+  // en az bir rakam aranir.
+  const compact = q.replace(/[\s.\-/]/g, '');
+  if (!compact || !/\d/.test(compact)) return false;
+
+  if (!compact.includes('*')) return value.includes(compact);
+
+  // Maskeli biçim: "123******01" -> /123\d\d\d\d\d\d01/
+  const pattern = compact.split('*').map(escapeRegExp).join('\\d');
+  try {
+    return new RegExp(pattern).test(value);
+  } catch {
+    return false; // beklenmedik bir desen aramayi bozmasin
+  }
 }
 
 /**
@@ -157,10 +203,11 @@ function listPersons(f = {}) {
   const q = f.q && f.q.trim();
   if (q) {
     const needle = trLower(q);
-    rows = rows.filter((r) =>
-      [r.id, r.tc, r.full_name, r.department, r.description].some((v) =>
-        trLower(v).includes(needle)
-      )
+    rows = rows.filter(
+      (r) =>
+        [r.id, r.tc, r.full_name, r.department, r.description].some((v) =>
+          trLower(v).includes(needle)
+        ) || tcMatches(r.tc, q)
     );
   }
 
@@ -376,6 +423,43 @@ function deleteUser(username) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Oturumlar                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Oturumlar veritabaninda tutulur; boylece sunucu yeniden baslatildiginda
+ * kullanicilar oturumlarini kaybetmez.
+ */
+
+function createSession(sid, username, expiresAt) {
+  db.prepare(
+    'INSERT INTO sessions (sid, username, expires_at, created_at) VALUES (?, ?, ?, ?)'
+  ).run(sid, username, expiresAt, nowISO());
+}
+
+function getSession(sid) {
+  return db.prepare('SELECT * FROM sessions WHERE sid = ?').get(sid) || null;
+}
+
+/** Kayan sure: her istekte bitis zamani ileri alinir. */
+function touchSession(sid, expiresAt) {
+  db.prepare('UPDATE sessions SET expires_at = ? WHERE sid = ?').run(expiresAt, sid);
+}
+
+function deleteSession(sid) {
+  db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid);
+}
+
+function deleteUserSessions(username) {
+  db.prepare('DELETE FROM sessions WHERE username = ?').run(username);
+}
+
+/** Suresi dolmus oturumlari temizler. */
+function purgeExpiredSessions(now = Date.now()) {
+  return db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now).changes;
+}
+
+/* ------------------------------------------------------------------ */
 /* Yardimci                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -438,6 +522,7 @@ module.exports = {
   UPLOAD_DIR,
   ROLES,
   trLower,
+  tcMatches,
   /* kisiler */
   listPersons,
   getPerson,
@@ -464,6 +549,13 @@ module.exports = {
   setUserPassword,
   markLogin,
   deleteUser,
+  /* oturumlar */
+  createSession,
+  getSession,
+  touchSession,
+  deleteSession,
+  deleteUserSessions,
+  purgeExpiredSessions,
   /* yardimci */
   listDepartments,
   stats,

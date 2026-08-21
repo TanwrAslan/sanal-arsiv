@@ -125,12 +125,22 @@ const Importer = (() => {
   }
 
   /* --------------------------------------------------------- dogrulama */
+  /**
+   * Iki ayri kategori:
+   *   errors   - satir aktarilamaz (ID/isim eksik, TC 11 hane degil)
+   *   warnings - satir aktarilir ama sari uyari ile isaretlenir. Eski
+   *              kayitlarin tasinabilmesi icin TC algoritma dogrulamasi
+   *              burada engelleyici degildir; arsiv listesinde de ⚠ ile
+   *              gorunur, boylece sonradan duzeltilebilir.
+   */
   function validateRow(r) {
-    const errs = [];
-    if (!r.id) errs.push('ID boş');
-    if (!/^\d{11}$/.test(r.tc || '')) errs.push('TC 11 hane değil');
-    if (!r.full_name) errs.push('İsim boş');
-    return errs;
+    const errors = [];
+    const warnings = [];
+    if (!r.id) errors.push('ID boş');
+    if (!/^\d{11}$/.test(r.tc || '')) errors.push('TC 11 hane değil');
+    else if (!U.isValidTCKN(r.tc)) warnings.push('TC doğrulamadan geçmedi');
+    if (!r.full_name) errors.push('İsim boş');
+    return { errors, warnings };
   }
 
   /* --------------------------------------------------------- akis */
@@ -143,15 +153,25 @@ const Importer = (() => {
     }
     if (!rows.length) return U.toast('Dosyada içe aktarılacak satır bulunamadı.', 'warn');
 
-    const checked = rows.map((r) => ({ data: r, errors: validateRow(r) }));
+    const checked = rows.map((r) => {
+      const { errors, warnings } = validateRow(r);
+      return { data: r, errors, warnings };
+    });
     const okCount = checked.filter((c) => !c.errors.length).length;
     const badCount = checked.length - okCount;
+    const warnCount = checked.filter((c) => !c.errors.length && c.warnings.length).length;
 
     const previewRows = checked
       .slice(0, 60)
-      .map(
-        (c, i) => `
-        <tr class="${c.errors.length ? 'bad' : ''}">
+      .map((c, i) => {
+        const state = c.errors.length ? 'bad' : c.warnings.length ? 'warn' : '';
+        const result = c.errors.length
+          ? U.escapeHtml(c.errors.join(', '))
+          : c.warnings.length
+            ? '⚠ ' + U.escapeHtml(c.warnings.join(', '))
+            : '✓';
+        return `
+        <tr class="${state}">
           <td>${i + 1}</td>
           <td>${U.escapeHtml(c.data.id)}</td>
           <td>${U.escapeHtml(c.data.tc)}</td>
@@ -160,17 +180,25 @@ const Importer = (() => {
           <td>${c.data.active === undefined ? '<span class="unchanged">değişmez</span>' : c.data.active ? 'Aktif' : 'Pasif'}</td>
           <td>${c.data.signed_doc === undefined ? '<span class="unchanged">değişmez</span>' : c.data.signed_doc ? 'Var' : 'Yok'}</td>
           <td>${U.escapeHtml(U.truncate(c.data.description, 30))}</td>
-          <td>${c.errors.length ? U.escapeHtml(c.errors.join(', ')) : '✓'}</td>
-        </tr>`
-      )
+          <td>${result}</td>
+        </tr>`;
+      })
       .join('');
 
     const bodyHTML = `
       <div class="import-summary">
         <span class="chip2">📄 ${U.escapeHtml(file.name)}</span>
         <span class="chip2 ok">${okCount} geçerli satır</span>
+        ${warnCount ? `<span class="chip2 warn">${warnCount} satırda TC uyarısı (yine de aktarılır)</span>` : ''}
         ${badCount ? `<span class="chip2 bad">${badCount} hatalı satır (atlanacak)</span>` : ''}
       </div>
+      ${
+        warnCount
+          ? `<p class="import-note">⚠ T.C. Kimlik No doğrulamasından geçmeyen ${warnCount} satır var.
+               Bu kayıtlar aktarılır ve arşiv listesinde sarı ⚠ işaretiyle görünür; sonradan
+               düzenleyerek numarayı düzeltebilirsiniz.</p>`
+          : ''
+      }
       <label>Aynı ID zaten kayıtlıysa:</label>
       <div class="radio-row">
         <label><input type="radio" name="impMode" value="skip" checked> Atla (mevcut kaydı koru)</label>
@@ -209,6 +237,7 @@ const Importer = (() => {
       if (res.inserted) parts.push(`${res.inserted} yeni kayıt`);
       if (res.updated) parts.push(`${res.updated} güncelleme`);
       if (res.skipped) parts.push(`${res.skipped} atlandı`);
+      if (warnCount) parts.push(`${warnCount} TC uyarısı`);
       if (badCount) parts.push(`${badCount} hatalı satır`);
       U.toast(`İçe aktarma tamamlandı: ${parts.join(', ') || 'değişiklik yok'}.`, 'success', 6000);
       if (onDone) onDone();

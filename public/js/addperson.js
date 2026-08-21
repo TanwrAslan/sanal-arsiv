@@ -112,20 +112,25 @@ const AddPerson = (() => {
     input.classList.remove('valid', 'invalid');
     hint.className = 'hint';
 
-    if (!tc) { hint.textContent = ''; return false; }
+    if (!tc) {
+      hint.textContent = 'Geçerli bir T.C. Kimlik No girilmelidir.';
+      return false;
+    }
     if (tc.length !== 11) {
       hint.textContent = `${tc.length}/11 hane`;
+      hint.classList.add('warn');
       input.classList.add('invalid');
       return false;
     }
-    if (U.isValidTCKN(tc)) {
-      hint.textContent = '✓ Geçerli T.C. Kimlik No';
-      hint.classList.add('ok');
-      input.classList.add('valid');
-    } else {
-      hint.textContent = '⚠ Algoritma doğrulamasından geçmedi — yine de kaydedebilirsiniz.';
-      hint.classList.add('warn');
+    if (!U.isValidTCKN(tc)) {
+      hint.textContent = '✕ Geçersiz T.C. Kimlik No — bu numarayla kayıt açılamaz.';
+      hint.classList.add('err');
+      input.classList.add('invalid');
+      return false;
     }
+    hint.textContent = '✓ Geçerli T.C. Kimlik No';
+    hint.classList.add('ok');
+    input.classList.add('valid');
     return true;
   }
 
@@ -182,8 +187,14 @@ const AddPerson = (() => {
     if (!data.full_name) problems.push('İsim-Soyisim');
     if (problems.length)
       return U.toast(`Zorunlu alanlar eksik: ${problems.join(', ')}.`, 'error');
-    if (data.tc.length !== 11)
-      return U.toast('TC Kimlik No 11 haneli olmalıdır.', 'error');
+
+    // Gecersiz T.C. Kimlik No ile kayit acilamaz (sunucu da ayni kurali uygular)
+    const tcIssue = U.tcProblem(data.tc);
+    if (tcIssue) {
+      validateTC();
+      $('#fTc').focus();
+      return U.toast(tcIssue, 'error', 5000);
+    }
 
     const btn = $('#btnSave');
     btn.disabled = true;
@@ -247,7 +258,9 @@ const AddPerson = (() => {
     rejected = [];
     renderThumbs();
     $('#idHint').textContent = '';
-    $('#tcHint').textContent = '';
+    $('#idHint').className = 'hint';
+    $('#tcHint').textContent = 'Geçerli bir T.C. Kimlik No girilmelidir.';
+    $('#tcHint').className = 'hint';
     ['#fId', '#fTc'].forEach((sel) => $(sel).classList.remove('valid', 'invalid'));
     updateSaveInfo();
   }

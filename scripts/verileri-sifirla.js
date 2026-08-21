@@ -38,6 +38,8 @@ function reset() {
   db.exec('DELETE FROM photos');
   db.exec('DELETE FROM persons');
   db.exec("DELETE FROM users WHERE username <> 'admin'");
+  // Acik oturumlar da dusurulur (tablo eski veritabaninda olmayabilir)
+  try { db.exec('DELETE FROM sessions'); } catch { /* tablo yoksa */ }
 
   // Kimlik sayaçlarını sıfırla (yeni fotoğraflar 1'den başlasın)
   try { db.exec("DELETE FROM sqlite_sequence WHERE name IN ('photos')"); } catch { /* tablo yoksa */ }

@@ -32,7 +32,7 @@ const U = (() => {
     return `${(b / Math.pow(1024, i)).toFixed(i ? 1 : 0)} ${units[i]}`;
   };
 
-  /** TC Kimlik No algoritma dogrulamasi. */
+  /** TC Kimlik No algoritma dogrulamasi (sunucudaki kuralin ayni). */
   function isValidTCKN(tc) {
     if (!/^[1-9][0-9]{10}$/.test(tc)) return false;
     const d = tc.split('').map(Number);
@@ -40,6 +40,59 @@ const U = (() => {
     const even = d[1] + d[3] + d[5] + d[7];
     return (odd * 7 - even) % 10 === d[9] &&
            d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10];
+  }
+
+  /**
+   * KVKK'ya uygun gosterim: ortadaki haneler gizlenir, ilk 3 ve son 2 hane
+   * kalir (12345678901 -> 123******01). Kaydi ayirt etmeye yeter, numarayi
+   * ele vermez. Tam numara yalnizca goz butonu ve duzenleme penceresinde.
+   */
+  function maskTC(tc) {
+    const s = String(tc == null ? '' : tc).replace(/\D/g, '');
+    if (!s) return '—';
+    if (s.length !== 11) return s.slice(0, 3) + '*'.repeat(Math.max(s.length - 3, 0));
+    return s.slice(0, 3) + '******' + s.slice(9);
+  }
+
+  /**
+   * TC Kimlik No aramasi. Numarayi tam ve bitisik yazma zorunlulugu yoktur:
+   *
+   *   "146"           parcadan arar
+   *   "100 000 01 46" bosluk, nokta, tire ve egik cizgi yok sayilir
+   *   "123******01"   ekranda gorunen maskeli bicim de eslesir
+   *
+   * Sunucudaki `db.tcMatches` ile ayni kurali uygular.
+   */
+  function tcMatches(tc, query) {
+    const value = String(tc == null ? '' : tc);
+    if (!value) return false;
+
+    const q = String(query == null ? '' : query).trim();
+    if (!q || !/^[\d\s.\-/*]+$/.test(q)) return false;
+
+    // Yalnizca yildizdan olusan bir sorgu her kayda uyacagi icin en az bir rakam aranir
+    const compact = q.replace(/[\s.\-/]/g, '');
+    if (!compact || !/\d/.test(compact)) return false;
+    if (!compact.includes('*')) return value.includes(compact);
+
+    const pattern = compact.split('*').map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\d');
+    try {
+      return new RegExp(pattern).test(value);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Elle giris/duzenleme icin engelleyici TC hatasi. Sorun yoksa null doner.
+   * Sunucu ayni kurali uygular; bu yalnizca aninda geri bildirim icindir.
+   */
+  function tcProblem(tc) {
+    const s = String(tc == null ? '' : tc).replace(/\D/g, '');
+    if (!s) return 'TC Kimlik No zorunludur.';
+    if (s.length !== 11) return 'TC Kimlik No 11 haneli olmalıdır.';
+    if (!isValidTCKN(s)) return 'Geçerli bir T.C. Kimlik No giriniz (numara doğrulamadan geçmedi).';
+    return null;
   }
 
   /* ------------------------------------------------------------- toast */
@@ -187,6 +240,6 @@ const U = (() => {
     });
   }
 
-  return { $, $$, escapeHtml, formatDate, stamp, formatBytes, isValidTCKN, trLower,
-           toast, modal, confirm, download, debounce, truncate, reportUpload };
+  return { $, $$, escapeHtml, formatDate, stamp, formatBytes, isValidTCKN, maskTC, tcProblem,
+           tcMatches, trLower, toast, modal, confirm, download, debounce, truncate, reportUpload };
 })();
