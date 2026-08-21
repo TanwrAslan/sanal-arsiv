@@ -88,8 +88,28 @@ function fileRejectionReason(file) {
   return `desteklenmeyen dosya türü${ext ? ` (${ext})` : ''}`;
 }
 
-/** Dosya sistemine yazilacak ID'yi guvenli hale getirir. */
+/**
+ * Kisi ID'sinden fotograf klasoru adi uretir.
+ *
+ * Guvensiz karakterleri "_" ile degistirmek TEK BASINA yeterli degildi:
+ * "Şube-1" ve "Çube-1" ya da "2026/001" ve "2026 001" ayni klasore
+ * dusuyordu. Bu durumda bir kisiyi silmek digerinin fotograflarini da
+ * diskten siliyordu. Bu yuzden ID sadelestirme sirasinda degistiyse sonuna
+ * ID'nin kisa ozeti eklenir; boylece klasor adi her ID icin benzersizdir.
+ *
+ * Sadelestirmeye ihtiyac duymayan ID'ler (2026-001, 4654 gibi) eskisiyle
+ * ayni klasor adini korur, dolayisiyla mevcut kurulumlar etkilenmez.
+ */
 function safeSegment(value) {
+  const raw = String(value);
+  const safe = raw.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
+  if (safe === raw && safe !== '') return safe;
+  const digest = crypto.createHash('sha1').update(raw, 'utf8').digest('hex').slice(0, 10);
+  return `${safe || 'kisi'}-${digest}`;
+}
+
+/** Sadelestirmeden onceki (eski surumdeki) klasor adi. Yalnizca tasima icin. */
+function legacySegment(value) {
   return String(value).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100) || 'kisi';
 }
 
@@ -328,6 +348,16 @@ app.get('/api/departments', auth.requireAuth, (req, res) => {
 
 app.get('/api/stats', auth.requireAuth, (req, res) => res.json(db.stats()));
 
+/**
+ * Bir TC'nin baska kayitlarda kullanilip kullanilmadigini bildirir.
+ * Kayit acmayi engellemez; arayuzde uyari gostermek icindir.
+ */
+app.get('/api/tc-kullanimi/:tc', auth.requireAuth, (req, res) => {
+  const tc = String(req.params.tc || '').replace(/\D/g, '');
+  const exceptId = req.query.exceptId ? String(req.query.exceptId) : null;
+  res.json({ items: tc ? db.personsWithTc(tc, exceptId) : [] });
+});
+
 app.get('/api/persons/:id', auth.requireAuth, (req, res) => {
   const person = db.getPerson(req.params.id);
   if (!person) return res.status(404).json({ error: 'Kayıt bulunamadı.' });
@@ -534,10 +564,62 @@ app.use((err, req, res, next) => {
 /* Baslatma                                                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Eski surumde cakisabilen fotograf klasorlerini yeni, benzersiz adlarina
+ * tasir. Yalnizca tek bir kisiye ait oldugu kesin olan klasorler tasinir;
+ * birden fazla kisinin paylastigi bir klasor varsa (eski hatanin sonucu)
+ * dosyalar oldugu yerde birakilir ve uyari yazilir, boylece hicbir sey
+ * sessizce kaybolmaz.
+ */
+function migrateUploadDirs() {
+  let moved = 0;
+  const shared = new Map(); // eski klasor -> [kisi id]
+
+  let persons;
+  try {
+    persons = db.listPersons({});
+  } catch (err) {
+    console.error('  [!] Fotoğraf klasörleri denetlenemedi:', err.message);
+    return;
+  }
+
+  for (const person of persons) {
+    const legacy = legacySegment(person.id);
+    if (legacy === safeSegment(person.id)) continue; // adi degismeyen ID
+    if (!shared.has(legacy)) shared.set(legacy, []);
+    shared.get(legacy).push(person.id);
+  }
+
+  for (const [legacy, ids] of shared) {
+    const from = path.join(db.UPLOAD_DIR, legacy);
+    if (!fs.existsSync(from)) continue;
+
+    if (ids.length > 1) {
+      console.warn(
+        `  [!] "${legacy}" fotoğraf klasörünü ${ids.length} kayıt paylaşıyor ` +
+          `(${ids.join(', ')}). Dosyalar taşınmadı; el ile ayırmanız gerekir.`
+      );
+      continue;
+    }
+
+    const to = path.join(db.UPLOAD_DIR, safeSegment(ids[0]));
+    if (fs.existsSync(to)) continue;
+    try {
+      fs.renameSync(from, to);
+      moved++;
+    } catch (err) {
+      console.error(`  [!] "${legacy}" klasörü taşınamadı:`, err.message);
+    }
+  }
+
+  if (moved) console.log(`  [i] ${moved} fotoğraf klasörü yeni adlandırmaya taşındı.`);
+}
+
 // Yonetici hesabi ve oturum temizligi dinlemeye baslamadan once hazirlanir;
 // boylece port alinamasa bile veritabani tutarli kalir.
 auth.ensureSeedUser();
 auth.startSessionSweeper();
+migrateUploadDirs();
 
 const server = app.listen(PORT, HOST, () => {
   console.log(`\n  AU VPN Kullanıcıları çalışıyor:  http://localhost:${PORT}`);

@@ -118,8 +118,12 @@ ipconfig
 
   BAKIM
   -----
+  scripts/yedekle.js            Tutarlı yedek alır (sunucu açıkken
+                                de güvenli) — "npm run yedekle"
   scripts/verileri-sifirla.js   Arşivi tamamen temizler
                                 (kullanımı aşağıda)
+
+  yedekler/               npm run yedekle çıktısı
 
   node_modules/           npm install ile inen paketler.
                           Projeyi başkasına gönderirken bu
@@ -158,6 +162,11 @@ ipconfig
       aktarılacağını seçebilirsiniz (çıktılarda TC tam görünür)
     • "İçe Aktar" ile CSV/Excel dosyasından toplu kayıt ekleyin
 
+      ÖNEMLİ: "Güncelle" modunda, dosyanızda OLMAYAN bir sütun
+      kayıttaki değeri SİLMEZ, korur. Önizlemede o alanlar
+      "değişmez" yazar. Bir alanı gerçekten boşaltmak
+      istiyorsanız sütunu dosyaya ekleyip hücreyi boş bırakın.
+
   BÖLÜM 2 — KİŞİ EKLE
     • ID, TC, İsim-Soyisim, Departman, Açıklama girilir
     • TC Kimlik No GEÇERLİ OLMAK ZORUNDADIR. Doğrulamadan
@@ -179,13 +188,47 @@ ipconfig
 #  YEDEKLEME
 ###############################################################
 
-  Yedek almak için "data" klasörünün tamamını kopyalayın.
-  İçinde hem kayıtlar hem fotoğraflar bulunur.
+  --- ÖNERİLEN YOL ---
 
-  Geri yüklemek için: sunucu kapalıyken "data" klasörünü
-  eskisiyle değiştirin.
+      Proje klasöründe CMD açıp:
 
-  Sadece kayıt listesi için arşiv ekranından JSON biçiminde
+npm run yedekle
+
+      "yedekler" klasörünün içinde tarih damgalı bir klasör
+      oluşur (örn. yedekler\2026-08-21_1608). İçinde:
+        arsiv.db          tüm kayıtlar
+        uploads\          tüm fotoğraflar
+        GERI-YUKLEME.txt  adım adım geri yükleme
+
+      SUNUCU AÇIKKEN de çalıştırabilirsiniz, güvenlidir.
+
+      Başka bir yere yedeklemek için:
+          node scripts/yedekle.js D:\Yedek
+
+  --- ELLE KOPYALARSANIZ ---
+
+      "data" klasörünü elle kopyalayacaksanız ÖNCE SUNUCUYU
+      DURDURUN. Sunucu açıkken kopyalarsanız son yazılan
+      kayıtların yarısını almanız (bozuk yedek) mümkündür;
+      çünkü son işlemler bir süre "arsiv.db-wal" dosyasında
+      bekler. Kopyalarken -wal ve -shm dosyalarını da alın.
+
+  --- GERİ YÜKLEME ---
+
+      1. Sunucuyu durdurun
+      2. "data" klasörünün içindekileri bir kenara alın
+      3. Yedekteki "arsiv.db" dosyasını ve "uploads" klasörünü
+         "data" klasörünün içine kopyalayın
+      4. Sunucuyu başlatın
+
+  --- DÜZENLİ YEDEK (Windows) ---
+
+      Görev Zamanlayıcı'da her gün çalışacak bir görev açın:
+          Program : node
+          Argüman : scripts\yedekle.js D:\Yedek
+          Başlangıç: C:\...\Ruhi bey   (proje klasörü)
+
+  NOT: Sadece kayıt listesi için arşiv ekranından JSON biçiminde
   dışa aktarma da yapabilirsiniz (fotoğrafları içermez).
 
 

@@ -235,6 +235,25 @@ function personExists(id) {
   return !!db.prepare('SELECT 1 FROM persons WHERE id = ?').get(id);
 }
 
+/**
+ * Ayni TC Kimlik No'ya sahip diger kayitlar. Ayni kisinin birden fazla kez
+ * girilmesi genellikle bir hatadir; kayit engellenmez ama kullaniciya
+ * uyari gosterilir (bir kisinin farkli birimlerde iki kaydi olabilir).
+ *
+ * @param {string} tc
+ * @param {string} [exceptId] Guncellenen kaydin kendisi haric tutulur
+ */
+function personsWithTc(tc, exceptId = null) {
+  if (!tc) return [];
+  return db
+    .prepare(
+      `SELECT id, full_name, department FROM persons
+       WHERE tc = ? AND (? IS NULL OR id <> ?)
+       ORDER BY created_at LIMIT 20`
+    )
+    .all(tc, exceptId, exceptId);
+}
+
 function createPerson(data, actor = null) {
   const ts = nowISO();
   db.prepare(
@@ -258,10 +277,15 @@ function createPerson(data, actor = null) {
 }
 
 function updatePerson(id, data, actor = null) {
-  // Durum alanlari gonderilmediyse mevcut degerleri korunur
-  const sets = ['tc = ?', 'full_name = ?', 'department = ?', 'description = ?'];
-  const values = [data.tc, data.full_name, data.department || '', data.description || ''];
+  // Gonderilmeyen (undefined) alanlarin mevcut degeri korunur. Bu ozellikle
+  // ice aktarma icin onemlidir: dosyada "Departman" sutunu yoksa kayittaki
+  // departman silinmemelidir. Bos dize ('') gonderilmesi bilincli bir
+  // temizlemedir ve uygulanir.
+  const sets = ['tc = ?', 'full_name = ?'];
+  const values = [data.tc, data.full_name];
 
+  if (data.department !== undefined) { sets.push('department = ?'); values.push(data.department); }
+  if (data.description !== undefined) { sets.push('description = ?'); values.push(data.description); }
   if (data.active !== undefined) { sets.push('active = ?'); values.push(data.active ? 1 : 0); }
   if (data.signed_doc !== undefined) { sets.push('signed_doc = ?'); values.push(data.signed_doc ? 1 : 0); }
 
@@ -527,6 +551,7 @@ module.exports = {
   listPersons,
   getPerson,
   personExists,
+  personsWithTc,
   createPerson,
   updatePerson,
   setPersonFlags,

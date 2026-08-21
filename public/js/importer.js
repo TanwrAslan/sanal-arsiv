@@ -111,16 +111,20 @@ const Importer = (() => {
       );
 
     const pick = (row, field) => (map[field] === undefined ? '' : String(row[map[field]] ?? '').trim());
+    // Dosyada sutun yoksa alan HIC gonderilmez (undefined): yeni kayitta
+    // varsayilan uygulanir, "guncelle" modunda kayittaki deger korunur.
+    // Aksi halde eksik sutunlar mevcut departman/aciklama bilgisini silerdi.
+    const optional = (row, field) => (map[field] === undefined ? undefined : pick(row, field));
+
     return matrix.slice(1).map((row) => ({
       id: pick(row, 'id'),
       tc: pick(row, 'tc').replace(/\D/g, ''),
       full_name: pick(row, 'full_name'),
-      department: pick(row, 'department'),
-      description: pick(row, 'description'),
-      // Dosyada sutun yoksa alan hic gonderilmez: yeni kayitta varsayilan uygulanir,
-      // mevcut kaydin guncellenmesinde eldeki deger korunur.
+      department: optional(row, 'department'),
+      description: optional(row, 'description'),
       active: map.active === undefined ? undefined : toFlag(pick(row, 'active'), 1),
       signed_doc: map.signed_doc === undefined ? undefined : toFlag(pick(row, 'signed_doc'), 0),
+      created_at: optional(row, 'created_at'),
     }));
   }
 
@@ -170,16 +174,18 @@ const Importer = (() => {
           : c.warnings.length
             ? '⚠ ' + U.escapeHtml(c.warnings.join(', '))
             : '✓';
+        // undefined = dosyada o sutun yok; mevcut kayittaki deger korunacak
+        const keep = '<span class="unchanged">değişmez</span>';
         return `
         <tr class="${state}">
           <td>${i + 1}</td>
           <td>${U.escapeHtml(c.data.id)}</td>
           <td>${U.escapeHtml(c.data.tc)}</td>
           <td>${U.escapeHtml(c.data.full_name)}</td>
-          <td>${U.escapeHtml(c.data.department)}</td>
-          <td>${c.data.active === undefined ? '<span class="unchanged">değişmez</span>' : c.data.active ? 'Aktif' : 'Pasif'}</td>
-          <td>${c.data.signed_doc === undefined ? '<span class="unchanged">değişmez</span>' : c.data.signed_doc ? 'Var' : 'Yok'}</td>
-          <td>${U.escapeHtml(U.truncate(c.data.description, 30))}</td>
+          <td>${c.data.department === undefined ? keep : U.escapeHtml(c.data.department)}</td>
+          <td>${c.data.active === undefined ? keep : c.data.active ? 'Aktif' : 'Pasif'}</td>
+          <td>${c.data.signed_doc === undefined ? keep : c.data.signed_doc ? 'Var' : 'Yok'}</td>
+          <td>${c.data.description === undefined ? keep : U.escapeHtml(U.truncate(c.data.description, 30))}</td>
           <td>${result}</td>
         </tr>`;
       })

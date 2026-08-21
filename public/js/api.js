@@ -95,6 +95,13 @@ const API = (() => {
     /** Aktiflik / imzalı evrak durumunu değiştirir. */
     setFlags: (id, flags) => json(`/api/persons/${encodeURIComponent(id)}/flags`, 'PATCH', flags),
 
+    /** Bu TC başka kayıtlarda kullanılıyor mu? (uyarı amaçlı, engelleyici değil) */
+    tcUsage: (tc, exceptId) =>
+      request(
+        `/api/tc-kullanimi/${encodeURIComponent(tc)}` +
+          (exceptId ? `?exceptId=${encodeURIComponent(exceptId)}` : '')
+      ).then((r) => r.items),
+
     /* ----------------------------------------------- fotograflar */
     /** @returns {{items:[], received:number, saved:number, skipped:[]}} */
     uploadPhotos: (personId, files, onProgress) =>

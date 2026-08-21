@@ -4,6 +4,9 @@ node_modules/
 # Arşiv verileri: veritabanı, yüklenen fotoğraflar, parola hash'leri
 data/
 
+# scripts/yedekle.js çıktısı
+yedekler/
+
 # Günlük ve geçici dosyalar
 *.log
 npm-debug.log*

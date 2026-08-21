@@ -131,8 +131,33 @@ const AddPerson = (() => {
     hint.textContent = '✓ Geçerli T.C. Kimlik No';
     hint.classList.add('ok');
     input.classList.add('valid');
+    checkTcInUse(tc);
     return true;
   }
+
+  /**
+   * Ayni TC baska bir kayitta varsa uyarir. Kaydi ENGELLEMEZ — bir kisinin
+   * bilincli olarak birden fazla kaydi olabilir — ama yanlislikla ikinci kez
+   * girilen kayitlarin fark edilmesini saglar.
+   */
+  const checkTcInUse = U.debounce(async (tc) => {
+    // Kullanici bu arada alani degistirdiyse sonucu yok say
+    if ($('#fTc').value.replace(/\D/g, '') !== tc) return;
+    let others;
+    try {
+      others = await API.tcUsage(tc);
+    } catch {
+      return; // uyari isteğe bagli; hata kullaniciyi mesgul etmesin
+    }
+    if (!others.length || $('#fTc').value.replace(/\D/g, '') !== tc) return;
+
+    const hint = $('#tcHint');
+    const nerede = others
+      .map((p) => `${p.id}${p.full_name ? ' · ' + p.full_name : ''}`)
+      .join(', ');
+    hint.className = 'hint warn';
+    hint.textContent = `⚠ Bu TC zaten kayıtlı: ${U.truncate(nerede, 70)} — yine de kaydedebilirsiniz.`;
+  }, 400);
 
   const checkId = U.debounce(async () => {
     const id = $('#fId').value.trim();

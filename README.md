@@ -374,12 +374,29 @@ CSV, XLSX ve JSON dosyalarından toplu kayıt aktarımı yapılabilir. Dosyanın
 | Aktiflik | Aktiflik, Aktif, Durum | Hayır |
 | İmzalı Evrak | İmzalı Evrak, İmzalı, Evrak | Hayır |
 | Açıklama | Açıklama, Not, Notlar, Description | Hayır |
+| Kayıt Tarihi | Kayıt Tarihi, Tarih, Created At | Hayır |
 
 Durum alanları için `Aktif` / `Pasif`, `Var` / `Yok`, `Evet` / `Hayır` ve `1` / `0` değerleri kabul edilir.
 
 Aktarım öncesinde önizleme ekranı gösterilir; geçerli ve hatalı satırlar ayrı ayrı listelenir, hatalı satırlar aktarılmaz. Aynı ID'ye sahip mevcut bir kayıt bulunduğunda atlama veya güncelleme seçeneği sunulur.
 
-Durum sütunları dosyada yer almıyorsa yeni kayıtlar "Aktif / evrak Yok" olarak eklenir; mevcut kayıtlar güncellenirken bu alanların eldeki değerleri korunur.
+### Eksik sütunlar mevcut veriyi silmez
+
+Dosyada bulunmayan bir sütun, "güncelle" modunda kayıttaki değeri **korur** — silmez. Bu, `Departman`, `Açıklama`, `Aktiflik` ve `İmzalı Evrak` alanlarının hepsi için geçerlidir ve önizlemede *"değişmez"* olarak gösterilir.
+
+| Dosyadaki durum | Yeni kayıtta | Mevcut kaydı güncellerken |
+|---|---|---|
+| Sütun hiç yok | Varsayılan (Aktif / evrak Yok, departman boş) | Eldeki değer **korunur** |
+| Sütun var, hücre boş | Boş | Boşaltılır (bilinçli temizleme) |
+| Sütun var, değer dolu | Değer yazılır | Değer yazılır |
+
+Yani bir alanı gerçekten temizlemek istiyorsanız sütunu dosyaya ekleyip hücreyi boş bırakın.
+
+### T.C. Kimlik No ve tarih
+
+- Doğrulamadan geçmeyen numaralar içe aktarımda **kabul edilir** (eski kayıtlar taşınabilsin diye), önizlemede sarı uyarı alır ve arşiv listesinde ⚠ ile işaretlenir. Elle kayıt açarken ise geçersiz numara kabul edilmez.
+- `TC 11 hane değil` durumundaki satırlar aktarılmaz.
+- `Kayıt Tarihi` geçerli bir tarih değilse yok sayılır ve o anki zaman kullanılır.
 
 Kök dizindeki `ornek-sablon.csv` dosyası şablon olarak kullanılabilir.
 
@@ -413,13 +430,48 @@ Tüm veriler proje kökündeki `data` klasöründe tutulur:
 
 ```
 data/
-  arsiv.db          SQLite veritabanı (kayıtlar, kullanıcılar, fotoğraf üstverisi)
+  arsiv.db          SQLite veritabanı (kayıtlar, kullanıcılar, oturumlar, fotoğraf üstverisi)
+  arsiv.db-wal      Henüz ana dosyaya işlenmemiş son yazmalar
+  arsiv.db-shm      WAL paylaşımlı bellek dosyası
   uploads/          Yüklenen fotoğraf dosyaları, kişi ID'sine göre klasörlenmiş
 ```
 
-Yedek almak için `data` klasörünün tamamını kopyalamak yeterlidir. Geri yükleme, sunucu kapalıyken klasörün eski sürümüyle değiştirilmesi şeklinde yapılır.
-
 `data` klasörü sürüm kontrolüne dahil edilmez.
+
+### Yedek alma
+
+```bash
+npm run yedekle
+```
+
+Yedek `yedekler/2026-08-21_1608/` gibi tarih damgalı bir klasöre yazılır; içinde veritabanının tek parça kopyası, fotoğraflar ve bir `GERI-YUKLEME.txt` bulunur. Hedef klasörü değiştirmek için:
+
+```bash
+node scripts/yedekle.js D:\Yedek
+node scripts/yedekle.js --sadece-veritabani
+```
+
+> **Neden ayrı bir betik var?**
+> Veritabanı WAL kipinde çalışır: son yazılan kayıtlar bir süre `arsiv.db` yerine `arsiv.db-wal` dosyasında bekler. Sunucu çalışırken `data` klasörünü elle kopyalarsanız, kopyalama sırasında yazılan bir kaydın yarısını almanız (bozuk yedek) mümkündür. `npm run yedekle` SQLite'ın `VACUUM INTO` komutuyla tutarlı bir anlık görüntü alır ve **sunucu açıkken de güvenlidir**.
+
+Elle kopyalamak isterseniz **önce sunucuyu durdurun** ve `data` klasörünün tamamını (`-wal` ve `-shm` dosyaları dahil) kopyalayın.
+
+### Geri yükleme
+
+1. Sunucuyu durdurun
+2. `data` klasörünün içindekileri bir kenara alın
+3. Yedekteki `arsiv.db` dosyasını ve `uploads` klasörünü `data` içine kopyalayın
+4. Sunucuyu başlatın
+
+### Düzenli yedek
+
+Linux'ta günlük yedek için bir cron kaydı:
+
+```cron
+0 2 * * * cd /opt/au-vpn && /usr/bin/node scripts/yedekle.js /var/yedek/au-vpn
+```
+
+Windows'ta Görev Zamanlayıcı ile aynı komut çalıştırılabilir.
 
 ---
 
@@ -452,9 +504,11 @@ sanal-arsiv/
     vendor/             SheetJS ve pdfmake kütüphaneleri
 
   scripts/
+    yedekle.js          Tutarlı yedek alır (sunucu açıkken de güvenli)
     verileri-sifirla.js Arşivi başlangıç durumuna döndüren bakım betiği
 
   data/                 Veritabanı ve yüklenen dosyalar (sürüm kontrolü dışında)
+  yedekler/             npm run yedekle çıktısı (sürüm kontrolü dışında)
   baslat.bat            Windows için tek tıkla başlatma dosyası
   ornek-sablon.csv      İçe aktarma şablonu
 ```
@@ -493,19 +547,42 @@ PDF çıktılarında Türkçe karakterlerin doğru görüntülenmesi için pdfma
 
 Arama ve sıralama işlemlerinde Türkçe alfabe kuralları uygulanır. SQLite'ın ASCII tabanlı karşılaştırma işlevleri yerine, noktalı ve noktasız `i` ayrımını doğru ele alan yerelleştirilmiş karşılaştırma kullanılır.
 
+**Veri bütünlüğü**
+
+- **Fotoğraf klasörü adlandırması.** Kişi ID'si dosya sistemi için sadeleştirilirken değiştiyse (`Şube-1`, `2026/001` gibi) klasör adının sonuna ID'nin kısa özeti eklenir. Aksi hâlde `Şube-1` ile `Çube-1` aynı klasöre düşer ve birini silmek diğerinin fotoğraflarını da silerdi. Sadeleştirmeye ihtiyaç duymayan ID'ler (`2026-001`, `4654`) eski klasör adını korur. Sunucu açılışta eski adlandırmadaki klasörleri otomatik taşır; bir klasörü birden fazla kayıt paylaşıyorsa dosyalara dokunmaz ve uyarı yazar.
+- **Eksik sütunlar veri silmez.** İçe aktarmanın "güncelle" modunda, dosyada bulunmayan bir sütun (`Departman`, `Açıklama`, `Aktiflik`, `İmzalı Evrak`) kayıttaki mevcut değeri **korur**. Önizlemede bu alanlar "değişmez" olarak gösterilir. Alanı bilinçli olarak temizlemek için sütunu ekleyip boş bırakmak gerekir.
+- **Kayıt tarihi doğrulanır.** İçe aktarılan `Kayıt Tarihi` geçerli bir tarih değilse yok sayılır ve o anki zaman kullanılır; aksi hâlde kayıt tarih filtrelerinde görünmez hâle gelirdi.
+- **Aynı TC uyarısı.** Aynı T.C. Kimlik No birden fazla kayıtta kullanılabilir (kişinin bilinçli olarak iki kaydı olabilir), ancak kişi eklerken bu durum sarı bir uyarıyla bildirilir.
+- **Fotoğraf silme.** Bir kayıt silindiğinde veritabanı satırları `ON DELETE CASCADE` ile, dosyalar ise ilgili klasörün silinmesiyle temizlenir.
+
 ---
 
 ## Bakım Betikleri
 
-**Arşivi sıfırlama**
+| Komut | İşlev | Sunucu açıkken |
+|---|---|---|
+| `npm run yedekle` | Tutarlı yedek alır (veritabanı + fotoğraflar) | ✅ güvenli |
+| `npm run sifirla` | Arşivi fabrika ayarlarına döndürür | ❌ önce durdurun |
 
-Tüm kayıtları, fotoğrafları ve yönetici dışındaki kullanıcıları siler; yönetici parolasını varsayılana döndürür. Sunucu kapalıyken çalıştırılmalıdır.
+**Yedek alma**
 
 ```bash
-node scripts/verileri-sifirla.js
+npm run yedekle                          # yedekler/2026-08-21_1608/
+node scripts/yedekle.js D:\Yedek         # başka bir hedefe
+node scripts/yedekle.js --sadece-veritabani
 ```
 
-Onay istemeden çalıştırmak için `--evet` parametresi eklenebilir.
+Ayrıntı için [Veri Saklama ve Yedekleme](#veri-saklama-ve-yedekleme) bölümüne bakın.
+
+**Arşivi sıfırlama**
+
+Tüm kayıtları, fotoğrafları, açık oturumları ve yönetici dışındaki kullanıcıları siler; yönetici parolasını varsayılana döndürür. **Sunucu kapalıyken** çalıştırılmalıdır.
+
+```bash
+npm run sifirla
+```
+
+Onay istemeden çalıştırmak için `node scripts/verileri-sifirla.js --evet` kullanılabilir.
 
 ---
 
