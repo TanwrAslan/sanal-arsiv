@@ -1,5 +1,5 @@
 ﻿===============================================================
-  SANAL ARŞİV — GİRİŞ BİLGİLERİ
+  AU VPN KULLANICILARI — GİRİŞ BİLGİLERİ
 ===============================================================
 
   Uygulama adresi : http://localhost:3000
@@ -57,7 +57,16 @@
   • Kendi hesabınızı silemez veya pasifleştiremezsiniz
   • Rol değişikliği veya parola sıfırlaması, ilgili
     kullanıcının açık oturumlarını kapatır
-  • Oturumlar 8 saat sonra kendiliğinden sona erer
+  • Oturumlar 8 saat işlem yapılmazsa sona erer
+  • Oturumlar veritabanında saklanır: sunucu yeniden
+    başlatıldığında kimse oturumdan düşmez
+  • TC Kimlik No listede KVKK'ya uygun maskeli gösterilir
+    (123******01). Tam numarayı görmek için yanındaki 👁
+    düğmesi kullanılır; düzenleme penceresinde numara zaten
+    tam görünür. Dışa aktarılan dosyalarda numara tamdır —
+    bu dosyaları paylaşırken dikkatli olun.
+  • Geçersiz bir T.C. Kimlik No ile kayıt açılamaz veya
+    güncellenemez; kural hem arayüzde hem sunucuda uygulanır
 
 
 ---------------------------------------------------------------

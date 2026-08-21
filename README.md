@@ -1,4 +1,4 @@
-# Sanal Arşiv
+# AU VPN Kullanıcıları
 
 Kişi kayıtlarının ve bunlara ait belge fotoğraflarının tutulduğu, rol tabanlı yetkilendirmeye sahip web tabanlı arşiv sistemi.
 
@@ -12,6 +12,7 @@ Masaüstü tarayıcılarda ve mobil cihazlarda (iOS / Android) çalışır. Kuru
 - [Gereksinimler](#gereksinimler)
 - [Kurulum](#kurulum)
 - [Çalıştırma](#çalıştırma)
+- [Sunucuya Kurulum](#sunucuya-kurulum)
 - [Kullanıcılar ve Yetkilendirme](#kullanıcılar-ve-yetkilendirme)
 - [Kullanım](#kullanım)
 - [Dışa Aktarma](#dışa-aktarma)
@@ -32,13 +33,22 @@ Masaüstü tarayıcılarda ve mobil cihazlarda (iOS / Android) çalışır. Kuru
 - Serbest metin araması (ID, TC, isim, departman, açıklama) ile departman, tarih aralığı, fotoğraf, aktiflik ve imzalı evrak filtreleri
 - Satıra tıklandığında satırın genişleyerek kişinin tüm bilgilerini ve fotoğraf galerisini göstermesi
 - Aktiflik (Aktif / Pasif) ve imzalı evrak (Var / Yok) durumlarının tablo üzerinden tek tıkla değiştirilmesi
+- **TC Kimlik No'nun KVKK'ya uygun maskeli gösterimi** (`123******01`); tam numara 👁 düğmesiyle geçici olarak açılır, düzenleme penceresinde her zaman tam görünür
 - Kayıt bazında yazdırılabilir özet penceresi
+
+**Görünüm**
+
+- **Açık, koyu ve sistem teması** seçimi; seçici sayfanın en üstünde yer alır
+- Seçim tarayıcıda saklanır, tüm sayfa ve sekmelerde geçerlidir
+- "Sistem" seçiliyken işletim sisteminin teması anında takip edilir
+- Üst soldaki başlığa tıklandığında ana sayfaya (arşiv listesi) dönülür
 
 **Kayıt yönetimi**
 
 - ID, TC Kimlik No, isim-soyisim, departman, açıklama ve durum alanlarıyla kayıt oluşturma
 - ID benzersizliğinin anlık denetimi ve yıl bazlı otomatik ID üretimi
-- TC Kimlik No'nun resmî algoritmayla doğrulanması (doğrulamadan geçmeyen numaralar uyarı verir, kaydı engellemez)
+- **TC Kimlik No'nun resmî algoritmayla doğrulanması: doğrulamadan geçmeyen numaralarla kayıt açılamaz ve güncellenemez** (hem arayüzde hem sunucuda uygulanır)
+- İçe aktarmada bu kural gevşetilir: eski kayıtlar taşınabilsin diye doğrulamadan geçmeyen numaralar aktarılır, arşiv listesinde sarı ⚠ ile işaretlenir
 - Kişi başına birden fazla fotoğraf yükleme; fotoğrafları değiştirme, silme, sıralama ve kapak fotoğrafı belirleme
 
 **Yetkilendirme ve denetim**
@@ -59,7 +69,7 @@ Masaüstü tarayıcılarda ve mobil cihazlarda (iOS / Android) çalışır. Kuru
 
 | Bileşen | Sürüm | Not |
 |---|---|---|
-| Node.js | 22 veya üzeri | Yerleşik `node:sqlite` modülü için zorunludur |
+| Node.js | 22.13 veya üzeri | Yerleşik `node:sqlite` modülü için zorunludur |
 | İşletim sistemi | Windows, macOS, Linux | Platform bağımsızdır |
 | Tarayıcı | Güncel Chrome, Edge, Firefox veya Safari | Mobil tarayıcılar dahil |
 
@@ -115,6 +125,127 @@ PORT=8080 npm start
 ```bash
 set MAX_PHOTO_MB=100 && npm start
 ```
+
+### Ortam değişkenleri
+
+| Değişken | Varsayılan | Açıklama |
+|---|---|---|
+| `PORT` | `3000` | Dinlenecek port |
+| `HOST` | `0.0.0.0` | Dinlenecek adres. Yalnızca yerel erişim için `127.0.0.1` |
+| `MAX_PHOTO_MB` | `50` | Dosya başına fotoğraf boyut sınırı |
+| `TRUST_PROXY` | — | Ters vekil (nginx/Apache) arkasındaysa `1` yapın |
+| `SECURE_COOKIE` | — | HTTPS üzerinden sunuluyorsa `1` yapın; oturum çerezi yalnızca güvenli bağlantıda gönderilir |
+| `ADMIN_USERNAME` | `admin` | İlk kurulumda oluşturulacak yönetici adı |
+| `ADMIN_PASSWORD` | `arsiv2026` | İlk kurulumda oluşturulacak yönetici parolası |
+
+`ADMIN_*` değişkenleri yalnızca **ilk kurulumda** (kullanıcı tablosu boşken) kullanılır; sonrasında parola arayüzden değiştirilir.
+
+---
+
+## Sunucuya Kurulum
+
+Uygulama tek bir Node.js süreci olarak çalışır; ayrı bir veritabanı sunucusu gerekmez.
+
+### 1. Dosyaları kopyalayın ve bağımlılıkları kurun
+
+```bash
+git clone https://github.com/TanwrAslan/sanal-arsiv.git /opt/au-vpn
+cd /opt/au-vpn
+npm ci --omit=dev
+```
+
+### 2. systemd servisi (Linux)
+
+`/etc/systemd/system/au-vpn.service`:
+
+```ini
+[Unit]
+Description=AU VPN Kullanicilari
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/au-vpn
+ExecStart=/usr/bin/node server/index.js
+Environment=PORT=3000
+Environment=HOST=127.0.0.1
+Environment=TRUST_PROXY=1
+Environment=SECURE_COOKIE=1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now au-vpn
+sudo systemctl status au-vpn
+```
+
+`data/` klasörü servis kullanıcısı (`www-data`) tarafından yazılabilir olmalıdır:
+
+```bash
+sudo chown -R www-data:www-data /opt/au-vpn/data
+```
+
+### 3. nginx ters vekil ve HTTPS
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name arsiv.ornek.com;
+
+    ssl_certificate     /etc/letsencrypt/live/arsiv.ornek.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/arsiv.ornek.com/privkey.pem;
+
+    # Fotoğraf yüklemeleri için gövde sınırı (MAX_PHOTO_MB × 4'ten büyük olmalı)
+    client_max_body_size 250M;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+    }
+}
+```
+
+HTTPS kullanıyorsanız `SECURE_COOKIE=1` ve `TRUST_PROXY=1` ayarlarını **mutlaka** verin; aksi hâlde oturum çerezi güvensiz bağlantıda da gönderilir.
+
+### 4. Windows Server
+
+`baslat.bat` elle çalıştırılabilir. Servis olarak çalıştırmak için [NSSM](https://nssm.cc) kullanılabilir:
+
+```
+nssm install AUVPN "C:\Program Files\nodejs\node.exe" "C:\au-vpn\server\index.js"
+nssm set AUVPN AppDirectory C:\au-vpn
+nssm set AUVPN AppEnvironmentExtra PORT=3000
+nssm start AUVPN
+```
+
+### 5. Kurulum sonrası kontrol listesi
+
+- [ ] `admin` hesabının varsayılan parolası (`arsiv2026`) değiştirildi
+- [ ] `data/` klasörü düzenli olarak yedekleniyor
+- [ ] HTTPS etkin ve `SECURE_COOKIE=1` verildi
+- [ ] Sunucu yalnızca `127.0.0.1` dinliyor, dışarıya nginx açıyor
+- [ ] `node --version` çıktısı 22.13 veya üzeri
+
+### Sık karşılaşılan sorunlar
+
+| Belirti | Sebep ve çözüm |
+|---|---|
+| `[X] Node.js 22.13 veya daha yenisi gerekli` | Node sürümü eski. `nvm install 22` ya da nodejs.org'dan güncel LTS. |
+| `[X] 3000 portu kullanımda` | Başka bir süreç aynı portu dinliyor. `PORT=3001` verin veya süreci durdurun. |
+| `ExperimentalWarning: SQLite is an experimental feature` | Zararsız bir Node uyarısıdır; uygulama normal çalışır. |
+| Girişten sonra hemen çıkış oluyor | HTTPS arkasında `SECURE_COOKIE=1` verilmemiş ya da HTTP üzerinden `SECURE_COOKIE=1` verilmiş olabilir. |
+| Fotoğraf yüklenmiyor, 413 hatası | nginx `client_max_body_size` değeri küçük. |
+| `SQLITE_CANTOPEN` / yazma hatası | `data/` klasöründe yazma izni yok. Sahipliği servis kullanıcısına verin. |
 
 ---
 
@@ -243,12 +374,29 @@ CSV, XLSX ve JSON dosyalarından toplu kayıt aktarımı yapılabilir. Dosyanın
 | Aktiflik | Aktiflik, Aktif, Durum | Hayır |
 | İmzalı Evrak | İmzalı Evrak, İmzalı, Evrak | Hayır |
 | Açıklama | Açıklama, Not, Notlar, Description | Hayır |
+| Kayıt Tarihi | Kayıt Tarihi, Tarih, Created At | Hayır |
 
 Durum alanları için `Aktif` / `Pasif`, `Var` / `Yok`, `Evet` / `Hayır` ve `1` / `0` değerleri kabul edilir.
 
 Aktarım öncesinde önizleme ekranı gösterilir; geçerli ve hatalı satırlar ayrı ayrı listelenir, hatalı satırlar aktarılmaz. Aynı ID'ye sahip mevcut bir kayıt bulunduğunda atlama veya güncelleme seçeneği sunulur.
 
-Durum sütunları dosyada yer almıyorsa yeni kayıtlar "Aktif / evrak Yok" olarak eklenir; mevcut kayıtlar güncellenirken bu alanların eldeki değerleri korunur.
+### Eksik sütunlar mevcut veriyi silmez
+
+Dosyada bulunmayan bir sütun, "güncelle" modunda kayıttaki değeri **korur** — silmez. Bu, `Departman`, `Açıklama`, `Aktiflik` ve `İmzalı Evrak` alanlarının hepsi için geçerlidir ve önizlemede *"değişmez"* olarak gösterilir.
+
+| Dosyadaki durum | Yeni kayıtta | Mevcut kaydı güncellerken |
+|---|---|---|
+| Sütun hiç yok | Varsayılan (Aktif / evrak Yok, departman boş) | Eldeki değer **korunur** |
+| Sütun var, hücre boş | Boş | Boşaltılır (bilinçli temizleme) |
+| Sütun var, değer dolu | Değer yazılır | Değer yazılır |
+
+Yani bir alanı gerçekten temizlemek istiyorsanız sütunu dosyaya ekleyip hücreyi boş bırakın.
+
+### T.C. Kimlik No ve tarih
+
+- Doğrulamadan geçmeyen numaralar içe aktarımda **kabul edilir** (eski kayıtlar taşınabilsin diye), önizlemede sarı uyarı alır ve arşiv listesinde ⚠ ile işaretlenir. Elle kayıt açarken ise geçersiz numara kabul edilmez.
+- `TC 11 hane değil` durumundaki satırlar aktarılmaz.
+- `Kayıt Tarihi` geçerli bir tarih değilse yok sayılır ve o anki zaman kullanılır.
 
 Kök dizindeki `ornek-sablon.csv` dosyası şablon olarak kullanılabilir.
 
@@ -282,13 +430,48 @@ Tüm veriler proje kökündeki `data` klasöründe tutulur:
 
 ```
 data/
-  arsiv.db          SQLite veritabanı (kayıtlar, kullanıcılar, fotoğraf üstverisi)
+  arsiv.db          SQLite veritabanı (kayıtlar, kullanıcılar, oturumlar, fotoğraf üstverisi)
+  arsiv.db-wal      Henüz ana dosyaya işlenmemiş son yazmalar
+  arsiv.db-shm      WAL paylaşımlı bellek dosyası
   uploads/          Yüklenen fotoğraf dosyaları, kişi ID'sine göre klasörlenmiş
 ```
 
-Yedek almak için `data` klasörünün tamamını kopyalamak yeterlidir. Geri yükleme, sunucu kapalıyken klasörün eski sürümüyle değiştirilmesi şeklinde yapılır.
-
 `data` klasörü sürüm kontrolüne dahil edilmez.
+
+### Yedek alma
+
+```bash
+npm run yedekle
+```
+
+Yedek `yedekler/2026-08-21_1608/` gibi tarih damgalı bir klasöre yazılır; içinde veritabanının tek parça kopyası, fotoğraflar ve bir `GERI-YUKLEME.txt` bulunur. Hedef klasörü değiştirmek için:
+
+```bash
+node scripts/yedekle.js D:\Yedek
+node scripts/yedekle.js --sadece-veritabani
+```
+
+> **Neden ayrı bir betik var?**
+> Veritabanı WAL kipinde çalışır: son yazılan kayıtlar bir süre `arsiv.db` yerine `arsiv.db-wal` dosyasında bekler. Sunucu çalışırken `data` klasörünü elle kopyalarsanız, kopyalama sırasında yazılan bir kaydın yarısını almanız (bozuk yedek) mümkündür. `npm run yedekle` SQLite'ın `VACUUM INTO` komutuyla tutarlı bir anlık görüntü alır ve **sunucu açıkken de güvenlidir**.
+
+Elle kopyalamak isterseniz **önce sunucuyu durdurun** ve `data` klasörünün tamamını (`-wal` ve `-shm` dosyaları dahil) kopyalayın.
+
+### Geri yükleme
+
+1. Sunucuyu durdurun
+2. `data` klasörünün içindekileri bir kenara alın
+3. Yedekteki `arsiv.db` dosyasını ve `uploads` klasörünü `data` içine kopyalayın
+4. Sunucuyu başlatın
+
+### Düzenli yedek
+
+Linux'ta günlük yedek için bir cron kaydı:
+
+```cron
+0 2 * * * cd /opt/au-vpn && /usr/bin/node scripts/yedekle.js /var/yedek/au-vpn
+```
+
+Windows'ta Görev Zamanlayıcı ile aynı komut çalıştırılabilir.
 
 ---
 
@@ -305,8 +488,9 @@ sanal-arsiv/
   public/
     index.html          Uygulama arayüzü
     summary.html        Yazdırılabilir kayıt özeti penceresi
-    css/style.css       Görsel tasarım ve mobil uyarlamalar
+    css/style.css       Görsel tasarım, açık/koyu tema ve mobil uyarlamalar
     js/
+      theme.js          Tema yönetimi (açık / koyu / sistem)
       app.js            Uygulama başlangıcı, oturum ve sekme yönetimi
       api.js            Sunucu iletişimi ve oturum durumu
       archive.js        Arşiv tablosu, filtreler, detay paneli
@@ -320,9 +504,11 @@ sanal-arsiv/
     vendor/             SheetJS ve pdfmake kütüphaneleri
 
   scripts/
+    yedekle.js          Tutarlı yedek alır (sunucu açıkken de güvenli)
     verileri-sifirla.js Arşivi başlangıç durumuna döndüren bakım betiği
 
   data/                 Veritabanı ve yüklenen dosyalar (sürüm kontrolü dışında)
+  yedekler/             npm run yedekle çıktısı (sürüm kontrolü dışında)
   baslat.bat            Windows için tek tıkla başlatma dosyası
   ornek-sablon.csv      İçe aktarma şablonu
 ```
@@ -346,29 +532,57 @@ PDF çıktılarında Türkçe karakterlerin doğru görüntülenmesi için pdfma
 **Güvenlik**
 
 - Parolalar scrypt algoritmasıyla, kullanıcıya özel salt değeriyle saklanır
-- Oturum kimlikleri HttpOnly çerezlerde taşınır ve sunucu tarafında saklanır
+- Oturum kimlikleri HttpOnly çerezlerde taşınır; oturum kayıtları veritabanında tutulur, böylece sunucu yeniden başlatıldığında kullanıcılar düşmez
+- Süresi dolmuş oturumlar saatte bir otomatik temizlenir
+- `SECURE_COOKIE=1` verildiğinde oturum çerezi yalnızca HTTPS üzerinden gönderilir
 - Yetki denetimleri sunucu tarafında zorunlu kılınır; arayüzdeki gizlemeler yalnızca kullanım kolaylığı içindir
+- TC Kimlik No doğrulaması sunucuda da uygulanır; API'ye doğrudan gönderilen geçersiz numara da reddedilir
+- TC Kimlik No arayüzde KVKK'ya uygun biçimde maskeli gösterilir
 - Yüklenen dosyalar oturum denetimi olmadan sunulmaz
 - Dosya adları sunucu tarafında yeniden üretilir, dizin geçişi girişimleri engellenir
 - Betik çalıştırabilen görsel biçimleri (SVG) kabul edilmez
+- `X-Content-Type-Options`, `X-Frame-Options` ve `Referrer-Policy` başlıkları tüm yanıtlarda gönderilir
 
 **Yerelleştirme**
 
 Arama ve sıralama işlemlerinde Türkçe alfabe kuralları uygulanır. SQLite'ın ASCII tabanlı karşılaştırma işlevleri yerine, noktalı ve noktasız `i` ayrımını doğru ele alan yerelleştirilmiş karşılaştırma kullanılır.
 
+**Veri bütünlüğü**
+
+- **Fotoğraf klasörü adlandırması.** Kişi ID'si dosya sistemi için sadeleştirilirken değiştiyse (`Şube-1`, `2026/001` gibi) klasör adının sonuna ID'nin kısa özeti eklenir. Aksi hâlde `Şube-1` ile `Çube-1` aynı klasöre düşer ve birini silmek diğerinin fotoğraflarını da silerdi. Sadeleştirmeye ihtiyaç duymayan ID'ler (`2026-001`, `4654`) eski klasör adını korur. Sunucu açılışta eski adlandırmadaki klasörleri otomatik taşır; bir klasörü birden fazla kayıt paylaşıyorsa dosyalara dokunmaz ve uyarı yazar.
+- **Eksik sütunlar veri silmez.** İçe aktarmanın "güncelle" modunda, dosyada bulunmayan bir sütun (`Departman`, `Açıklama`, `Aktiflik`, `İmzalı Evrak`) kayıttaki mevcut değeri **korur**. Önizlemede bu alanlar "değişmez" olarak gösterilir. Alanı bilinçli olarak temizlemek için sütunu ekleyip boş bırakmak gerekir.
+- **Kayıt tarihi doğrulanır.** İçe aktarılan `Kayıt Tarihi` geçerli bir tarih değilse yok sayılır ve o anki zaman kullanılır; aksi hâlde kayıt tarih filtrelerinde görünmez hâle gelirdi.
+- **Aynı TC uyarısı.** Aynı T.C. Kimlik No birden fazla kayıtta kullanılabilir (kişinin bilinçli olarak iki kaydı olabilir), ancak kişi eklerken bu durum sarı bir uyarıyla bildirilir.
+- **Fotoğraf silme.** Bir kayıt silindiğinde veritabanı satırları `ON DELETE CASCADE` ile, dosyalar ise ilgili klasörün silinmesiyle temizlenir.
+
 ---
 
 ## Bakım Betikleri
 
-**Arşivi sıfırlama**
+| Komut | İşlev | Sunucu açıkken |
+|---|---|---|
+| `npm run yedekle` | Tutarlı yedek alır (veritabanı + fotoğraflar) | ✅ güvenli |
+| `npm run sifirla` | Arşivi fabrika ayarlarına döndürür | ❌ önce durdurun |
 
-Tüm kayıtları, fotoğrafları ve yönetici dışındaki kullanıcıları siler; yönetici parolasını varsayılana döndürür. Sunucu kapalıyken çalıştırılmalıdır.
+**Yedek alma**
 
 ```bash
-node scripts/verileri-sifirla.js
+npm run yedekle                          # yedekler/2026-08-21_1608/
+node scripts/yedekle.js D:\Yedek         # başka bir hedefe
+node scripts/yedekle.js --sadece-veritabani
 ```
 
-Onay istemeden çalıştırmak için `--evet` parametresi eklenebilir.
+Ayrıntı için [Veri Saklama ve Yedekleme](#veri-saklama-ve-yedekleme) bölümüne bakın.
+
+**Arşivi sıfırlama**
+
+Tüm kayıtları, fotoğrafları, açık oturumları ve yönetici dışındaki kullanıcıları siler; yönetici parolasını varsayılana döndürür. **Sunucu kapalıyken** çalıştırılmalıdır.
+
+```bash
+npm run sifirla
+```
+
+Onay istemeden çalıştırmak için `node scripts/verileri-sifirla.js --evet` kullanılabilir.
 
 ---
 

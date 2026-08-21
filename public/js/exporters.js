@@ -146,7 +146,7 @@ const Exporters = (() => {
       header: {
         margin: [32, 18, 32, 0],
         columns: [
-          { text: 'SANAL ARŞİV · Kişi Listesi', style: 'title' },
+          { text: 'AU VPN KULLANICILARI · Kişi Listesi', style: 'title' },
           { text: `${rows.length} kayıt`, alignment: 'right', fontSize: 9, color: '#64748b', margin: [0, 6, 0, 0] },
         ],
       },
@@ -371,7 +371,12 @@ const Exporters = (() => {
           f.field === 'all'
             ? [r.id, r.tc, r.full_name, r.department, r.description]
             : [r[f.field]];
-        if (!haystack.some((v) => U.trLower(v).includes(needle))) return false;
+        // TC aranan alanlar arasindaysa numarayi tam/bitisik yazma zorunlulugu yok
+        const tcSearchable = f.field === 'all' || f.field === 'tc';
+        const hit =
+          haystack.some((v) => U.trLower(v).includes(needle)) ||
+          (tcSearchable && U.tcMatches(r.tc, f.text));
+        if (!hit) return false;
       }
       return true;
     });

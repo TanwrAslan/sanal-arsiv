@@ -20,6 +20,19 @@ const App = (() => {
   }
 
   /**
+   * Marka yazisina tiklayinca ana sayfaya (arsiv listesi) donulur.
+   * Acik satir detaylari kapatilir ve liste bastan yuklenir.
+   */
+  function goHome() {
+    switchTab('archive');
+    $('#panel-archive').classList.remove('filters-open');
+    const filterToggle = $('#btnToggleFilters');
+    if (filterToggle) filterToggle.setAttribute('aria-expanded', 'false');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    Archive.load(false);
+  }
+
+  /**
    * data-requires="edit|admin" tasiyan ogeleri role gore gosterir/gizler.
    * Sunucu tarafi zaten yetki kontrolu yapar; bu yalnizca arayuz sadeligi icindir.
    */
@@ -114,6 +127,8 @@ const App = (() => {
 
     $$('.tab').forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));
 
+    $('#btnHome').addEventListener('click', goHome);
+
     $('#btnLogout').addEventListener('click', async () => {
       if (!(await U.confirm('Çıkış', 'Oturumu kapatmak istiyor musunuz?', 'Çıkış yap'))) return;
       await API.logout().catch(() => {});
@@ -151,5 +166,5 @@ const App = (() => {
   }
 
   document.addEventListener('DOMContentLoaded', init);
-  return { switchTab, showLogin, applyPermissions };
+  return { switchTab, showLogin, applyPermissions, goHome };
 })();

@@ -8,7 +8,8 @@
  *   editor - kayit/fotograf ekler, gunceller, siler; kullanici yonetemez
  *   viewer - yalnizca goruntuler ve disa aktarir
  *
- * Parolalar scrypt + kullaniciya ozel salt ile saklanir. Oturumlar bellektedir.
+ * Parolalar scrypt + kullaniciya ozel salt ile saklanir. Oturumlar
+ * veritabaninda tutulur: sunucu yeniden baslatildiginda kimse dusmez.
  */
 
 const fs = require('fs');
@@ -19,9 +20,28 @@ const db = require('./db');
 const CONFIG_FILE = path.join(db.DATA_DIR, 'config.json');
 const COOKIE_NAME = 'arsiv_sid';
 const SESSION_TTL = 8 * 60 * 60 * 1000; // 8 saat
-const DEFAULT_ADMIN = { username: 'admin', password: 'arsiv2026', full_name: 'Sistem Yöneticisi' };
+const DEFAULT_ADMIN = {
+  username: process.env.ADMIN_USERNAME || 'admin',
+  password: process.env.ADMIN_PASSWORD || 'arsiv2026',
+  full_name: 'Sistem Yöneticisi',
+};
 
-const sessions = new Map(); // sid -> { username, expires }
+/** Suresi dolmus oturumlari saatte bir temizler. */
+const SESSION_SWEEP_MS = 60 * 60 * 1000;
+let sweepTimer = null;
+
+function startSessionSweeper() {
+  if (sweepTimer) return;
+  db.purgeExpiredSessions();
+  sweepTimer = setInterval(() => {
+    try {
+      db.purgeExpiredSessions();
+    } catch (err) {
+      console.error('Oturum temizligi basarisiz:', err.message);
+    }
+  }, SESSION_SWEEP_MS);
+  sweepTimer.unref();
+}
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
@@ -107,7 +127,7 @@ function resetPassword(username, newPassword) {
   const { salt, hash } = hashPassword(newPassword);
   db.setUserPassword(username, salt, hash);
   // Sifirlanan kullanicinin acik oturumlari dusurulur
-  for (const [sid, s] of sessions) if (s.username === username) sessions.delete(sid);
+  db.deleteUserSessions(username);
   return { ok: true };
 }
 
@@ -122,18 +142,18 @@ function login(username, password) {
   if (!user.active) return { ok: false, message: 'Bu hesap pasif durumda. Yöneticinize başvurun.' };
 
   const sid = crypto.randomBytes(32).toString('hex');
-  sessions.set(sid, { username: user.username, expires: Date.now() + SESSION_TTL });
+  db.createSession(sid, user.username, Date.now() + SESSION_TTL);
   db.markLogin(user.username);
   return { ok: true, sid, user: publicUser(user) };
 }
 
 function destroySession(sid) {
-  sessions.delete(sid);
+  if (sid) db.deleteSession(sid);
 }
 
 /** Kullanicinin tum oturumlarini kapatir (rol degisimi, pasiflestirme vb.). */
 function destroyUserSessions(username) {
-  for (const [sid, s] of sessions) if (s.username === username) sessions.delete(sid);
+  db.deleteUserSessions(username);
 }
 
 const publicUser = (u) => ({
@@ -151,22 +171,42 @@ function parseCookies(header = '') {
   return out;
 }
 
+/** Istekteki cerezden oturum kimligini okur. */
+function sessionId(req) {
+  return parseCookies(req.headers.cookie)[COOKIE_NAME] || null;
+}
+
+/**
+ * Kayan sure her istekte diske yazilmasin diye yalnizca sure yarilandiginda
+ * tazelenir; boylece her istek icin gereksiz bir UPDATE olusmaz.
+ */
+const TOUCH_THRESHOLD = SESSION_TTL / 2;
+
 /** Istekteki oturumdan kullaniciyi cozer; yoksa null. */
 function currentUser(req) {
-  const sid = parseCookies(req.headers.cookie)[COOKIE_NAME];
+  const sid = sessionId(req);
   if (!sid) return null;
-  const session = sessions.get(sid);
+
+  let session;
+  try {
+    session = db.getSession(sid);
+  } catch (err) {
+    console.error('Oturum okunamadi:', err.message);
+    return null;
+  }
   if (!session) return null;
-  if (session.expires < Date.now()) {
-    sessions.delete(sid);
+
+  const now = Date.now();
+  if (session.expires_at < now) {
+    db.deleteSession(sid);
     return null;
   }
   const user = db.getUser(session.username);
   if (!user || !user.active) {
-    sessions.delete(sid);
+    db.deleteSession(sid);
     return null;
   }
-  session.expires = Date.now() + SESSION_TTL; // kayan sure
+  if (session.expires_at - now < TOUCH_THRESHOLD) db.touchSession(sid, now + SESSION_TTL);
   return publicUser(user);
 }
 
@@ -204,6 +244,8 @@ module.exports = {
   SESSION_TTL,
   DEFAULT_ADMIN,
   ensureSeedUser,
+  startSessionSweeper,
+  sessionId,
   hashPassword,
   validatePasswordStrength,
   verifyPassword,

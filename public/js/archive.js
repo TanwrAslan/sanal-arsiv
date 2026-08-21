@@ -34,6 +34,41 @@ const Archive = (() => {
     return parts.join(' · ');
   }
 
+  /* --------------------------------------------------------- TC hucresi */
+  /**
+   * KVKK geregi TC Kimlik No maskeli gosterilir (123******01). Yanindaki göz
+   * dugmesi o hucrenin tamamini gecici olarak acar; sayfa yenilendiginde ya da
+   * liste tazelendiginde yeniden maskelenir. Tam numara ayrica duzenleme
+   * penceresinde her zaman goruntulenir.
+   *
+   * Ice aktarilan eski kayitlarda dogrulamadan gecmeyen numaralar sari bir
+   * uyari isaretiyle belirtilir (elle giriste bu numaralar zaten kabul edilmez).
+   */
+  function tcCell(tc) {
+    const full = String(tc == null ? '' : tc);
+    const suspect = full && !U.isValidTCKN(full);
+    return `<span class="tc-box${suspect ? ' tc-suspect' : ''}"${
+      suspect ? ' title="Bu numara T.C. Kimlik No doğrulamasından geçmiyor (içe aktarılmış kayıt)."' : ''
+    }>
+        <span class="tc-digits" data-tc-full="${escapeHtml(full)}"
+              data-tc-mask="${escapeHtml(U.maskTC(full))}">${escapeHtml(U.maskTC(full))}</span>
+        ${suspect ? '<span class="tc-warn" aria-label="Şüpheli TC">⚠</span>' : ''}
+        <button type="button" class="tc-eye" data-tc-eye
+                title="TC Kimlik No'yu göster" aria-label="TC Kimlik No'yu göster">👁</button>
+      </span>`;
+  }
+
+  /** Göz düğmesi: hücreyi aç/kapa. */
+  function toggleTc(btn) {
+    const box = btn.closest('.tc-box');
+    const digits = $('.tc-digits', box);
+    if (!digits) return;
+    const shown = box.classList.toggle('tc-open');
+    digits.textContent = shown ? digits.dataset.tcFull : digits.dataset.tcMask;
+    btn.title = shown ? 'TC Kimlik No\'yu gizle' : 'TC Kimlik No\'yu göster';
+    btn.setAttribute('aria-label', btn.title);
+  }
+
   /** Aktiflik / imzalı evrak rozeti. Yetkili kullanicida tiklanabilir. */
   function statusBadge(person, field) {
     const on = !!person[field];
@@ -113,7 +148,7 @@ const Archive = (() => {
       <tr class="row-main ${open ? 'expanded' : ''} ${p.active ? '' : 'is-passive'}" data-id="${escapeHtml(p.id)}">
         <td class="col-caret"><span class="caret">▶</span></td>
         <td class="cell-id" data-label="ID">${escapeHtml(p.id)}</td>
-        <td class="cell-tc" data-label="TC Kimlik No">${escapeHtml(p.tc)}</td>
+        <td class="cell-tc" data-label="TC Kimlik No">${tcCell(p.tc)}</td>
         <td class="cell-name" data-label="İsim-Soyisim">${escapeHtml(p.full_name)}</td>
         <td data-label="Departman">${p.department ? `<span class="badge">${escapeHtml(p.department)}</span>` : '<span class="badge badge-zero">—</span>'}</td>
         <td data-label="Aktiflik">${statusBadge(p, 'active')}</td>
@@ -168,7 +203,7 @@ const Archive = (() => {
 
         <div class="detail-fields">
           <div class="dfield"><label>ID</label><div class="cell-id">${escapeHtml(p.id)}</div></div>
-          <div class="dfield"><label>TC Kimlik No</label><div class="cell-tc">${escapeHtml(p.tc)}</div></div>
+          <div class="dfield"><label>TC Kimlik No</label><div class="cell-tc">${tcCell(p.tc)}</div></div>
           <div class="dfield"><label>İsim-Soyisim</label><div>${escapeHtml(p.full_name)}</div></div>
           <div class="dfield"><label>Departman</label><div>${escapeHtml(p.department) || '—'}</div></div>
           <div class="dfield"><label>Aktiflik</label><div>${statusBadge(p, 'active')}</div></div>
@@ -278,7 +313,8 @@ const Archive = (() => {
       <label>ID</label>
       <input id="eId" value="${escapeHtml(person.id)}" disabled>
       <label>TC Kimlik No</label>
-      <input id="eTc" maxlength="11" value="${escapeHtml(person.tc)}">
+      <input id="eTc" maxlength="11" inputmode="numeric" value="${escapeHtml(person.tc)}">
+      <small class="hint" id="eTcHint">Düzenleme modunda tam numara görüntülenir.</small>
       <label>İsim-Soyisim</label>
       <input id="eName" value="${escapeHtml(person.full_name)}">
       <label>Departman</label>
@@ -304,6 +340,35 @@ const Archive = (() => {
       title: 'Kaydı Düzenle',
       message: 'ID değiştirilemez. Diğer alanları güncelleyebilirsiniz.',
       bodyHTML: body,
+      onMount: (backdrop) => {
+        // Yazarken anlik TC geri bildirimi
+        const input = $('#eTc', backdrop);
+        const hint = $('#eTcHint', backdrop);
+        const check = () => {
+          const tc = input.value.replace(/\D/g, '');
+          input.value = tc;
+          input.classList.remove('valid', 'invalid');
+          hint.className = 'hint';
+          if (!tc) { hint.textContent = 'TC Kimlik No zorunludur.'; return; }
+          if (tc.length !== 11) {
+            hint.textContent = `${tc.length}/11 hane`;
+            hint.classList.add('warn');
+            input.classList.add('invalid');
+            return;
+          }
+          if (U.isValidTCKN(tc)) {
+            hint.textContent = '✓ Geçerli T.C. Kimlik No';
+            hint.classList.add('ok');
+            input.classList.add('valid');
+          } else {
+            hint.textContent = '✕ Geçersiz T.C. Kimlik No — kaydedilemez.';
+            hint.classList.add('err');
+            input.classList.add('invalid');
+          }
+        };
+        input.addEventListener('input', check);
+        check();
+      },
       buttons: [
         { text: 'Vazgeç', value: false },
         {
@@ -317,6 +382,15 @@ const Archive = (() => {
               active: $('#eActive', backdrop).checked,
               signed_doc: $('#eSigned', backdrop).checked,
             };
+
+            const problem =
+              U.tcProblem(data.tc) || (!data.full_name ? 'İsim-Soyisim zorunludur.' : null);
+            if (problem) {
+              $('#eErr', backdrop).textContent = problem;
+              $('#eTc', backdrop).focus();
+              return;
+            }
+
             try {
               await API.updatePerson(person.id, data);
               close(true);
@@ -454,6 +528,9 @@ const Archive = (() => {
 
     /* tablo icindeki tum tiklamalar tek dinleyicide toplanir */
     $('#personTableBody').addEventListener('click', async (e) => {
+      const tcEye = e.target.closest('[data-tc-eye]');
+      if (tcEye) { e.stopPropagation(); return toggleTc(tcEye); }
+
       const flagBtn = e.target.closest('[data-flag]');
       if (flagBtn) { e.stopPropagation(); return toggleFlag(flagBtn); }
 

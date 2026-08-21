@@ -1,5 +1,5 @@
 ﻿===============================================================
-  SANAL ARŞİV — ÇALIŞTIRMA VE DOSYA REHBERİ
+  AU VPN KULLANICILARI — ÇALIŞTIRMA VE DOSYA REHBERİ
 ===============================================================
 
   Kurulum için önce "2-KURULUM.txt" dosyasını uygulayın.
@@ -105,6 +105,7 @@ ipconfig
     summary.html          Kayıt özeti penceresi
     css/style.css         Görünüm ve mobil uyum
     js/                   Arayüz kodları
+      theme.js              Tema (açık / koyu / sistem)
       archive.js            Arşiv tablosu, filtreler, detay
       addperson.js          Kişi ekleme ekranı
       photos.js             Fotoğraf ekleme ve yönetimi
@@ -117,8 +118,12 @@ ipconfig
 
   BAKIM
   -----
+  scripts/yedekle.js            Tutarlı yedek alır (sunucu açıkken
+                                de güvenli) — "npm run yedekle"
   scripts/verileri-sifirla.js   Arşivi tamamen temizler
                                 (kullanımı aşağıda)
+
+  yedekler/               npm run yedekle çıktısı
 
   node_modules/           npm install ile inen paketler.
                           Projeyi başkasına gönderirken bu
@@ -130,19 +135,43 @@ ipconfig
 #  KISA KULLANIM ÖZETİ
 ###############################################################
 
+  ÜST ÇUBUK
+    • Sol üstteki "AU VPN KULLANICILARI" yazısına tıklayınca
+      her yerden ANA SAYFAYA (arşiv listesine) dönersiniz
+    • Sağ üstteki üç düğmeyle tema seçilir:
+        ☀️ Açık    — her zaman açık tema
+        🌙 Koyu    — her zaman koyu tema
+        🖥️ Sistem  — Windows/telefon ayarını takip eder
+      Seçiminiz tarayıcıda saklanır, bir dahaki girişte hatırlanır
+
   BÖLÜM 1 — ARŞİV
     • Kayıtlar tabloda listelenir, sütun başlıklarına
       tıklayarak sıralayabilirsiniz
+    • TC Kimlik No, KVKK gereği MASKELİ gösterilir:
+      örnek  123******01
+      Tam numarayı görmek için yanındaki 👁 düğmesine basın;
+      düzenleme penceresinde numara zaten tam görünür
+    • Sarı ⚠ işaretli TC'ler, içe aktarma ile gelmiş ve
+      doğrulamadan geçmeyen numaralardır; düzenleyerek
+      düzeltebilirsiniz
     • Satıra tıklayınca satır genişler; kişinin tüm bilgileri
       ve fotoğrafları görünür
     • Yeşil/kırmızı "Aktiflik" ve "İmzalı Evrak" rozetlerine
       tıklayarak durumu anında değiştirebilirsiniz
     • "Dışa Aktar" ile hangi kayıtların ve hangi sütunların
-      aktarılacağını seçebilirsiniz
+      aktarılacağını seçebilirsiniz (çıktılarda TC tam görünür)
     • "İçe Aktar" ile CSV/Excel dosyasından toplu kayıt ekleyin
+
+      ÖNEMLİ: "Güncelle" modunda, dosyanızda OLMAYAN bir sütun
+      kayıttaki değeri SİLMEZ, korur. Önizlemede o alanlar
+      "değişmez" yazar. Bir alanı gerçekten boşaltmak
+      istiyorsanız sütunu dosyaya ekleyip hücreyi boş bırakın.
 
   BÖLÜM 2 — KİŞİ EKLE
     • ID, TC, İsim-Soyisim, Departman, Açıklama girilir
+    • TC Kimlik No GEÇERLİ OLMAK ZORUNDADIR. Doğrulamadan
+      geçmeyen bir numarayla kayıt açılamaz; alan kırmızıya
+      döner ve "Geçersiz T.C. Kimlik No" uyarısı çıkar
     • Aktiflik ve imzalı evrak durumu işaretlenir
     • Bir veya birden fazla fotoğraf eklenir
     • "Kaydet" sonrası özet penceresi teklif edilir
@@ -159,13 +188,47 @@ ipconfig
 #  YEDEKLEME
 ###############################################################
 
-  Yedek almak için "data" klasörünün tamamını kopyalayın.
-  İçinde hem kayıtlar hem fotoğraflar bulunur.
+  --- ÖNERİLEN YOL ---
 
-  Geri yüklemek için: sunucu kapalıyken "data" klasörünü
-  eskisiyle değiştirin.
+      Proje klasöründe CMD açıp:
 
-  Sadece kayıt listesi için arşiv ekranından JSON biçiminde
+npm run yedekle
+
+      "yedekler" klasörünün içinde tarih damgalı bir klasör
+      oluşur (örn. yedekler\2026-08-21_1608). İçinde:
+        arsiv.db          tüm kayıtlar
+        uploads\          tüm fotoğraflar
+        GERI-YUKLEME.txt  adım adım geri yükleme
+
+      SUNUCU AÇIKKEN de çalıştırabilirsiniz, güvenlidir.
+
+      Başka bir yere yedeklemek için:
+          node scripts/yedekle.js D:\Yedek
+
+  --- ELLE KOPYALARSANIZ ---
+
+      "data" klasörünü elle kopyalayacaksanız ÖNCE SUNUCUYU
+      DURDURUN. Sunucu açıkken kopyalarsanız son yazılan
+      kayıtların yarısını almanız (bozuk yedek) mümkündür;
+      çünkü son işlemler bir süre "arsiv.db-wal" dosyasında
+      bekler. Kopyalarken -wal ve -shm dosyalarını da alın.
+
+  --- GERİ YÜKLEME ---
+
+      1. Sunucuyu durdurun
+      2. "data" klasörünün içindekileri bir kenara alın
+      3. Yedekteki "arsiv.db" dosyasını ve "uploads" klasörünü
+         "data" klasörünün içine kopyalayın
+      4. Sunucuyu başlatın
+
+  --- DÜZENLİ YEDEK (Windows) ---
+
+      Görev Zamanlayıcı'da her gün çalışacak bir görev açın:
+          Program : node
+          Argüman : scripts\yedekle.js D:\Yedek
+          Başlangıç: C:\...\Ruhi bey   (proje klasörü)
+
+  NOT: Sadece kayıt listesi için arşiv ekranından JSON biçiminde
   dışa aktarma da yapabilirsiniz (fotoğrafları içermez).
 
 
@@ -186,15 +249,23 @@ node scripts/verileri-sifirla.js
 #  TEKNİK NOTLAR (mentor için)
 ###############################################################
 
-  Sunucu     : Node.js 22 + Express
-  Veritabanı : SQLite (Node.js 22'nin yerleşik node:sqlite
-               modülü — ayrıca kurulum veya derleme gerekmez)
+  Sunucu     : Node.js 22.13+ ve Express
+  Veritabanı : SQLite (Node.js'in yerleşik node:sqlite modülü
+               — ayrıca kurulum veya derleme gerekmez)
   Arayüz     : Kütüphane bağımlılığı olmayan saf JavaScript
   Dışa aktarım: SheetJS (Excel), pdfmake (PDF, Türkçe karakter
                destekli gömülü Roboto fontu ile)
   Güvenlik   : scrypt ile parola saklama, HttpOnly oturum
                çerezi, rol tabanlı yetkilendirme (sunucu
-               tarafında zorunlu kılınır)
+               tarafında zorunlu kılınır). Oturumlar
+               veritabanında saklandığı için sunucu yeniden
+               başlatıldığında kimse düşmez.
+  KVKK       : TC Kimlik No listede maskeli gösterilir
+               (123******01); tam numara göz düğmesi ve
+               düzenleme penceresinde görünür.
+
+  SUNUCUYA KURULUM (nginx + systemd + HTTPS) için README.md
+  içindeki "Sunucuya Kurulum" bölümüne bakın.
 
   Veritabanını PostgreSQL veya MySQL'e taşımak isterseniz
   yalnızca "server/db.js" dosyasını değiştirmek yeterlidir;

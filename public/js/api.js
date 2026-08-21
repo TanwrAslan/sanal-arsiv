@@ -1,23 +1,40 @@
 /* ================================================== Sunucu API istemcisi */
 const API = (() => {
-  async function request(url, options = {}) {
-    const res = await fetch(url, { credentials: 'same-origin', ...options });
-    if (res.status === 401) {
+  /**
+   * @param {{isLogin?: boolean}} [meta] Giris isteginde 401 "oturum bitti"
+   *        anlamina gelmez, "parola yanlis" anlamina gelir; bu durumda oturum
+   *        sonlandirma olayi tetiklenmez ve sunucunun mesaji aynen gosterilir.
+   */
+  async function request(url, options = {}, meta = {}) {
+    let res;
+    try {
+      res = await fetch(url, { credentials: 'same-origin', ...options });
+    } catch {
+      throw new Error('Sunucuya ulaşılamıyor. Bağlantınızı ve sunucunun çalıştığını kontrol edin.');
+    }
+
+    if (res.status === 401 && !meta.isLogin) {
       document.dispatchEvent(new CustomEvent('auth:expired'));
       throw new Error('Oturum sona erdi. Lütfen tekrar giriş yapın.');
     }
+
     const isJSON = (res.headers.get('content-type') || '').includes('application/json');
-    const body = isJSON ? await res.json() : await res.text();
+    let body;
+    try {
+      body = isJSON ? await res.json() : await res.text();
+    } catch {
+      body = null; // bozuk/bos yanit
+    }
     if (!res.ok) throw new Error((body && body.error) || `Sunucu hatası (${res.status})`);
     return body;
   }
 
-  const json = (url, method, data) =>
+  const json = (url, method, data, meta) =>
     request(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
-    });
+    }, meta);
 
   /** Dosya gonderimi; ilerleme bildirimi icin XHR kullanilir. */
   function sendFiles(url, method, field, files, onProgress) {
@@ -49,7 +66,8 @@ const API = (() => {
     /* ------------------------------------------------------ oturum */
     session:        ()                    => request('/api/session'),
     me:             ()                    => request('/api/me'),
-    login:          (username, password)  => json('/api/login', 'POST', { username, password }),
+    login:          (username, password)  =>
+                      json('/api/login', 'POST', { username, password }, { isLogin: true }),
     logout:         ()                    => json('/api/logout', 'POST', {}),
     changePassword: (oldPassword, newPassword) =>
                                              json('/api/password', 'POST', { oldPassword, newPassword }),
@@ -76,6 +94,13 @@ const API = (() => {
 
     /** Aktiflik / imzalı evrak durumunu değiştirir. */
     setFlags: (id, flags) => json(`/api/persons/${encodeURIComponent(id)}/flags`, 'PATCH', flags),
+
+    /** Bu TC başka kayıtlarda kullanılıyor mu? (uyarı amaçlı, engelleyici değil) */
+    tcUsage: (tc, exceptId) =>
+      request(
+        `/api/tc-kullanimi/${encodeURIComponent(tc)}` +
+          (exceptId ? `?exceptId=${encodeURIComponent(exceptId)}` : '')
+      ).then((r) => r.items),
 
     /* ----------------------------------------------- fotograflar */
     /** @returns {{items:[], received:number, saved:number, skipped:[]}} */
